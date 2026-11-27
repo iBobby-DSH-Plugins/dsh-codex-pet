@@ -26,6 +26,7 @@ Restart the DSH Host and refresh the page, then select or import a pet in Settin
 
 ## Use
 
+- The pet and its bubbles hide below 768 CSS px and reappear as the viewport widens, without changing the saved position or visibility setting.
 - **Model work** controls the thinking placeholder, streamed text, and running-tool bubble together.
 - Codex pets are read from `~/.codex/pets` by default; override with `CODEX_HOME` or disable the source in settings.
 - Periodic summaries are off by default. Enabling them sends bounded conversation excerpts to the selected model and incurs model usage.

@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
 		}) : target, mod));
 		let react = require("react");
 		react = __toESM(react, 1);
+		// packages/dsh-codex-pet/src/pet-viewport.ts
+		const PET_COMPACT_MEDIA = "(width < 768px)";
 		// packages/dsh-codex-pet/src/client.ts
 		let createPortal = null;
 		try {
@@ -143,6 +145,7 @@ window.__ModuleLoader__.load({
 			const version = options.spriteVersionNumber === 2 ? 2 : 1;
 			const rows = version === 2 ? 11 : 9;
 			const src = options.src || "";
+			const compactViewport = window.matchMedia(PET_COMPACT_MEDIA);
 			let scale = 1;
 			if (typeof options.size === "number") scale = options.size / FRAME_WIDTH;
 			else if (typeof options.size === "string" && options.size.endsWith("px")) {
@@ -174,6 +177,7 @@ window.__ModuleLoader__.load({
 			let rafId = 0;
 			let lastTime = 0;
 			let dragging = false;
+			let preDrag = null;
 			let dragOffset = {
 				x: 0,
 				y: 0
@@ -246,7 +250,23 @@ window.__ModuleLoader__.load({
 				el.style.top = pos.y + "px";
 				setBox(pos.x, pos.y);
 			}
+			function resetDrag() {
+				if (!dragging) return;
+				dragging = false;
+				el.style.cursor = "grab";
+				if (preDrag) {
+					setAnimation(preDrag.name, {
+						mode: preDrag.mode,
+						then: preDrag.then
+					});
+					preDrag = null;
+				}
+			}
 			function place() {
+				if (compactViewport.matches) {
+					resetDrag();
+					return;
+				}
 				if (dragging) return;
 				const w = FRAME_WIDTH * scale, h = FRAME_HEIGHT * scale;
 				if (options.position) {
@@ -274,9 +294,8 @@ window.__ModuleLoader__.load({
 			if (options.draggable !== false) {
 				const DRAG_RUN_THRESHOLD = 4;
 				let dragLastX = 0;
-				let preDrag = null;
 				el.addEventListener("pointerdown", (e) => {
-					if (e.button !== 0 && e.pointerType === "mouse") return;
+					if (compactViewport.matches || e.button !== 0 && e.pointerType === "mouse") return;
 					dragging = true;
 					const rect = el.getBoundingClientRect();
 					dragOffset = {
@@ -298,7 +317,7 @@ window.__ModuleLoader__.load({
 					e.preventDefault();
 				});
 				el.addEventListener("pointermove", (e) => {
-					if (!dragging) return;
+					if (!dragging || compactViewport.matches) return;
 					if (options.dragRun !== false) {
 						const dx = e.clientX - dragLastX;
 						dragLastX = e.clientX;
@@ -313,15 +332,8 @@ window.__ModuleLoader__.load({
 				});
 				const endDrag = () => {
 					if (!dragging) return;
-					dragging = false;
-					el.style.cursor = "grab";
-					if (options.dragRun !== false && preDrag) {
-						setAnimation(preDrag.name, {
-							mode: preDrag.mode,
-							then: preDrag.then
-						});
-						preDrag = null;
-					}
+					resetDrag();
+					if (compactViewport.matches) return;
 					const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
 					if (Number.isFinite(x) && Number.isFinite(y)) {
 						const bounded = clampPetPosition({
@@ -681,14 +693,14 @@ window.__ModuleLoader__.load({
 			}
 			return "";
 		}
-		const BUBBLE_CSS = ".codex-pet-bubble{position:absolute;min-width:96px;max-width:min(440px,calc(100vw - 48px));padding:8px 12px;background:var(--cp-bubble-bg,rgba(24,27,34,0.94));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:12px;font:12px/1.5 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,0.35);pointer-events:none;user-select:none;-webkit-user-select:none;}.codex-pet-bubble::after{content:'';position:absolute;top:100%;left:var(--tail-x,50%);transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--cp-bubble-bg,rgba(24,27,34,0.94));}.codex-pet-summary-bubble{position:absolute;min-width:120px;max-width:min(480px,calc(100vw - 48px));padding:10px 14px;background:var(--cp-bubble-bg,rgba(24,27,34,0.94));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:12px;font:12px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,0.35);pointer-events:none;user-select:none;-webkit-user-select:none;opacity:0;transition:opacity 0.45s ease;}.codex-pet-summary-bubble.visible{opacity:1}.codex-pet-summary-bubble::after{content:'';position:absolute;top:100%;left:var(--tail-x,50%);transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--cp-bubble-bg,rgba(24,27,34,0.94));}.codex-pet-journal{position:absolute;width:300px;max-height:330px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:26px 8px 18px;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:3;opacity:0;transform:translateY(8px) scale(0.965);transform-origin:50% 100%;transition:opacity 0.38s ease,transform 0.38s ease;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 30px,#000 calc(100% - 26px),transparent 100%);}.codex-pet-journal::-webkit-scrollbar{display:none}.codex-pet-journal.visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}.codex-pet-journal-item{position:relative;background:var(--cp-bubble-bg,rgba(24,27,34,0.92));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:18px 24px 20px 16px;padding:8px 13px 9px;margin-top:10px;font:12px/1.65 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 5px 16px rgba(0,0,0,0.16);word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;text-align:left;}.codex-pet-journal-item:nth-child(odd){transform:translateX(-5px);border-radius:24px 16px 22px 20px}.codex-pet-journal-item:nth-child(even){transform:translateX(7px)}.codex-pet-journal-meta{display:flex;gap:6px;align-items:baseline;opacity:0.6;font-size:10.5px;margin-bottom:2px;white-space:nowrap}.codex-pet-journal-empty{opacity:0.55;text-align:center;padding:14px 10px;font:12px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;}";
-		function ensureBubbleStyle() {
+		const OVERLAY_CSS = `@media ${PET_COMPACT_MEDIA}{.codex-pet-host{display:none}}.codex-pet-bubble{position:absolute;min-width:96px;max-width:min(440px,calc(100vw - 48px));padding:8px 12px;background:var(--cp-bubble-bg,rgba(24,27,34,0.94));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:12px;font:12px/1.5 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,0.35);pointer-events:none;user-select:none;-webkit-user-select:none;}.codex-pet-bubble::after{content:'';position:absolute;top:100%;left:var(--tail-x,50%);transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--cp-bubble-bg,rgba(24,27,34,0.94));}.codex-pet-summary-bubble{position:absolute;min-width:120px;max-width:min(480px,calc(100vw - 48px));padding:10px 14px;background:var(--cp-bubble-bg,rgba(24,27,34,0.94));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:12px;font:12px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,0.35);pointer-events:none;user-select:none;-webkit-user-select:none;opacity:0;transition:opacity 0.45s ease;}.codex-pet-summary-bubble.visible{opacity:1}.codex-pet-summary-bubble::after{content:'';position:absolute;top:100%;left:var(--tail-x,50%);transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--cp-bubble-bg,rgba(24,27,34,0.94));}.codex-pet-journal{position:absolute;width:300px;max-height:330px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;padding:26px 8px 18px;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;z-index:3;opacity:0;transform:translateY(8px) scale(0.965);transform-origin:50% 100%;transition:opacity 0.38s ease,transform 0.38s ease;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30px,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 30px,#000 calc(100% - 26px),transparent 100%);}.codex-pet-journal::-webkit-scrollbar{display:none}.codex-pet-journal.visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}.codex-pet-journal-item{position:relative;background:var(--cp-bubble-bg,rgba(24,27,34,0.92));color:var(--cp-bubble-color,#e7e9ee);border:1px solid var(--cp-bubble-border,rgba(255,255,255,0.12));border-radius:18px 24px 20px 16px;padding:8px 13px 9px;margin-top:10px;font:12px/1.65 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 5px 16px rgba(0,0,0,0.16);word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;text-align:left;}.codex-pet-journal-item:nth-child(odd){transform:translateX(-5px);border-radius:24px 16px 22px 20px}.codex-pet-journal-item:nth-child(even){transform:translateX(7px)}.codex-pet-journal-meta{display:flex;gap:6px;align-items:baseline;opacity:0.6;font-size:10.5px;margin-bottom:2px;white-space:nowrap}.codex-pet-journal-empty{opacity:0.55;text-align:center;padding:14px 10px;font:12px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;}`;
+		function ensureOverlayStyle() {
 			try {
 				if (!document.getElementById || !document.head) return;
 				if (document.getElementById("codex-pet-style")) return;
 				const style = document.createElement("style");
 				style.id = "codex-pet-style";
-				style.textContent = BUBBLE_CSS;
+				style.textContent = OVERLAY_CSS;
 				document.head.appendChild(style);
 			} catch (e) {}
 		}
@@ -941,6 +953,7 @@ window.__ModuleLoader__.load({
 			const ref = react.useRef(null);
 			const petRef = react.useRef(null);
 			const bubbleRef = react.useRef(null);
+			const bubbleTextRef = react.useRef("");
 			const activityRef = react.useRef("idle");
 			const bubbleWidthRef = react.useRef(120);
 			const summaryBubbleRef = react.useRef(null);
@@ -989,6 +1002,7 @@ window.__ModuleLoader__.load({
 			const rightClickHideNow = displayPrefs.rightClickHide === true;
 			rightClickHideRef.current = rightClickHideNow;
 			const bubbleText = showBubble ? bubbleContent(snap, activity, 140, displayPrefs) : "";
+			bubbleTextRef.current = bubbleText;
 			react.useEffect(() => {
 				const sid = snap ? snap.sessionId ?? null : null;
 				if (activeSessionRef.current !== null && activeSessionRef.current !== sid) {
@@ -1120,6 +1134,21 @@ window.__ModuleLoader__.load({
 				}, REVEAL_RETRY_MS);
 				return false;
 			}
+			function syncProgressBubble() {
+				const b = bubbleRef.current;
+				if (!b) return;
+				const text = bubbleTextRef.current;
+				if (text) {
+					b.textContent = text;
+					revealWhenPositioned(b, bubbleWidthRef.current || 120, bubbleRevealTimerRef, () => {
+						b.style.display = "block";
+						positionBubble();
+					});
+				} else {
+					clearTimeout(bubbleRevealTimerRef.current);
+					b.style.display = "none";
+				}
+			}
 			function positionBubble() {
 				const b = bubbleRef.current;
 				if (!b || b.style.display === "none") return;
@@ -1156,6 +1185,7 @@ window.__ModuleLoader__.load({
 					x: display.left,
 					y: display.top
 				} : void 0;
+				ensureOverlayStyle();
 				const controller = createCodexPet(host, {
 					src: pet.atlasUrl,
 					spriteVersionNumber: pet.spriteVersionNumber,
@@ -1179,13 +1209,13 @@ window.__ModuleLoader__.load({
 				});
 				petRef.current = controller;
 				console.log("[dsh-codex-pet] ready —", pet.id);
-				ensureBubbleStyle();
 				const bubble = document.createElement("div");
 				bubble.className = "codex-pet-bubble";
 				bubble.style.display = "none";
 				applyBubbleTheme(bubble, display.bubbleTheme ?? "gray", display.bubbleOpacity ?? 94);
 				host.appendChild(bubble);
 				bubbleRef.current = bubble;
+				syncProgressBubble();
 				const summaryBubble = document.createElement("div");
 				summaryBubble.className = "codex-pet-summary-bubble";
 				applyBubbleTheme(summaryBubble, display.bubbleTheme ?? "gray", display.bubbleOpacity ?? 94);
@@ -1333,8 +1363,12 @@ window.__ModuleLoader__.load({
 					positionSummaryBubble();
 					positionJournal();
 				};
+				const onOverlayResize = () => {
+					if (bubble.style.display === "none" && bubbleTextRef.current && host.clientWidth) syncProgressBubble();
+					onBubbleMove();
+				};
 				window.addEventListener("pointermove", onBubbleMove);
-				window.addEventListener("resize", onBubbleMove);
+				window.addEventListener("resize", onOverlayResize);
 				let petDragging = false;
 				const onDragDown = (event) => {
 					if (event.button !== 0) return;
@@ -1364,7 +1398,7 @@ window.__ModuleLoader__.load({
 				return () => {
 					window.removeEventListener("pointermove", look);
 					window.removeEventListener("pointermove", onBubbleMove);
-					window.removeEventListener("resize", onBubbleMove);
+					window.removeEventListener("resize", onOverlayResize);
 					controller.element.removeEventListener("pointerdown", onDragDown);
 					controller.element.removeEventListener("pointerup", releaseSync);
 					controller.element.removeEventListener("pointercancel", releaseSync);
@@ -1592,20 +1626,8 @@ window.__ModuleLoader__.load({
 				syncToActivity(activity, { wave: true });
 			}, [activity]);
 			react.useEffect(() => {
-				const b = bubbleRef.current;
-				if (!b) return;
-				if (showBubble && bubbleText) {
-					b.textContent = bubbleText;
-					revealWhenPositioned(b, bubbleWidthRef.current || 120, bubbleRevealTimerRef, () => {
-						b.style.display = "block";
-						bubbleWidthRef.current = b.offsetWidth || 120;
-						positionBubble();
-					});
-				} else {
-					clearTimeout(bubbleRevealTimerRef.current);
-					b.style.display = "none";
-				}
-			}, [showBubble, bubbleText]);
+				syncProgressBubble();
+			}, [bubbleText]);
 			const hostEl = react.createElement("div", {
 				ref,
 				className: "codex-pet-host",
@@ -2396,6 +2418,7 @@ window.__ModuleLoader__.load({
 			pinPlacement,
 			bubblePlacement,
 			clampPetPosition,
+			createCodexPet,
 			bubbleContent,
 			DEFAULT_PIN,
 			REVEAL_RETRIES,

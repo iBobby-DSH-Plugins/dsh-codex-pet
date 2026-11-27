@@ -17,7 +17,8 @@
 - Progress bubble showing the running tool name or the live model text tail.
 - One **显示模型工作 / Model work** switch controls the thinking placeholder, streamed assistant output and running tool/command bubble together (default on). Legacy settings migrate to off only when both former switches were off.
 - Optional right-click to hide the pet and all its bubbles for 10 seconds (default off). The former context menu is removed entirely; disabled means no right-click action.
-- Visible viewport intersection clamping on drag, initial placement and resize; repaired saved positions persist automatically.
+- Below 768 CSS px of viewport width, the pet, bubbles and journal stay hidden on that page. They return when the viewport is wide enough; height changes, such as the on-screen keyboard, do not trigger this rule. Visibility preferences, sounds and session activity are unchanged.
+- When the overlay is visible, the pet is clamped to the visible viewport on drag, initial placement and resize; repaired saved positions persist automatically. A narrow page never repairs the shared position.
 - Optional fixed-interval first-person LLM summaries, with a per-session journal
   shown when hovering the pet only while periodic summaries are enabled (including
   the empty-journal placeholder). Disabling summaries also closes any open journal.

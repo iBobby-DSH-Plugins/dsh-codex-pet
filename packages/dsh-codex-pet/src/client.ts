@@ -34,6 +34,7 @@ import type {
   ClientContext,
 } from './client-contract.js'
 import * as react from 'react'
+import { PET_COMPACT_MEDIA } from './pet-viewport.js'
 // react-dom's createPortal mounts the pet host at the top-level document.body
 // stacking context, so side drawers/panels can never cover the pet even when
 // the host's own slot container sits in a lower stacking context. Guarded so
@@ -164,6 +165,7 @@ function createCodexPet(
   const rows = version === 2 ? 11 : 9
   const columns = 8
   const src = options.src || ''
+  const compactViewport = window.matchMedia(PET_COMPACT_MEDIA)
 
   let scale = 1
   if (typeof options.size === 'number') scale = options.size / FRAME_WIDTH
@@ -198,6 +200,7 @@ function createCodexPet(
   let rafId = 0
   let lastTime = 0
   let dragging = false
+  let preDrag: { name: string; mode: string; then: string | null } | null = null
   let dragOffset = { x: 0, y: 0 }
   let disposed = false
 
@@ -285,7 +288,23 @@ function createCodexPet(
     setBox(pos.x, pos.y)
   }
 
+  function resetDrag() {
+    if (!dragging) return
+    dragging = false
+    el.style.cursor = 'grab'
+    if (preDrag) {
+      setAnimation(preDrag.name, { mode: preDrag.mode, then: preDrag.then })
+      preDrag = null
+    }
+  }
+
   function place() {
+    // This page is not showing the pet; never repair a shared saved
+    // position against the bounds of a narrow viewport.
+    if (compactViewport.matches) {
+      resetDrag()
+      return
+    }
     if (dragging) return
     const w = FRAME_WIDTH * scale,
       h = FRAME_HEIGHT * scale
@@ -329,10 +348,12 @@ function createCodexPet(
   if (options.draggable !== false) {
     const DRAG_RUN_THRESHOLD = 4
     let dragLastX = 0
-    let preDrag: { name: string; mode: string; then: string | null } | null =
-      null
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return
+      if (
+        compactViewport.matches ||
+        (e.button !== 0 && e.pointerType === 'mouse')
+      )
+        return
       dragging = true
       const rect = el.getBoundingClientRect()
       dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top }
@@ -347,7 +368,7 @@ function createCodexPet(
       e.preventDefault()
     })
     el.addEventListener('pointermove', (e) => {
-      if (!dragging) return
+      if (!dragging || compactViewport.matches) return
       if (options.dragRun !== false) {
         const dx = e.clientX - dragLastX
         dragLastX = e.clientX
@@ -374,12 +395,8 @@ function createCodexPet(
     })
     const endDrag = () => {
       if (!dragging) return
-      dragging = false
-      el.style.cursor = 'grab'
-      if (options.dragRun !== false && preDrag) {
-        setAnimation(preDrag.name, { mode: preDrag.mode, then: preDrag.then })
-        preDrag = null
-      }
+      resetDrag()
+      if (compactViewport.matches) return
       const x = parseFloat(el.style.left),
         y = parseFloat(el.style.top)
       if (Number.isFinite(x) && Number.isFinite(y)) {
@@ -911,7 +928,8 @@ function bubbleContent(
 // React shell.overlay entry.
 // ================================================================
 
-const BUBBLE_CSS =
+const OVERLAY_CSS =
+  `@media ${PET_COMPACT_MEDIA}{.codex-pet-host{display:none}}` +
   '.codex-pet-bubble{' +
   'position:absolute;min-width:96px;' +
   'max-width:min(440px,calc(100vw - 48px));padding:8px 12px;' +
@@ -979,13 +997,13 @@ const BUBBLE_CSS =
   '.codex-pet-journal-meta{display:flex;gap:6px;align-items:baseline;opacity:0.6;font-size:10.5px;margin-bottom:2px;white-space:nowrap}' +
   ".codex-pet-journal-empty{opacity:0.55;text-align:center;padding:14px 10px;font:12px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;}"
 
-function ensureBubbleStyle() {
+function ensureOverlayStyle() {
   try {
     if (!document.getElementById || !document.head) return
     if (document.getElementById('codex-pet-style')) return
     const style = document.createElement('style')
     style.id = 'codex-pet-style'
-    style.textContent = BUBBLE_CSS
+    style.textContent = OVERLAY_CSS
     document.head.appendChild(style)
   } catch (e) {
     /* non-critical */
@@ -1338,6 +1356,7 @@ function PetOverlay({
   const ref = react.useRef<HTMLDivElement | null>(null)
   const petRef = react.useRef<PetController | null>(null)
   const bubbleRef = react.useRef<HTMLDivElement | null>(null)
+  const bubbleTextRef = react.useRef('')
   const activityRef = react.useRef('idle')
   const bubbleWidthRef = react.useRef(120)
   const summaryBubbleRef = react.useRef<HTMLDivElement | null>(null)
@@ -1397,6 +1416,7 @@ function PetOverlay({
   const bubbleText = showBubble
     ? bubbleContent(snap, activity, 140, displayPrefs)
     : ''
+  bubbleTextRef.current = bubbleText
 
   // Reset run-local flags before the activity and pulse effects consume a
   // newly selected session.
@@ -1593,6 +1613,28 @@ function PetOverlay({
     return false
   }
 
+  function syncProgressBubble() {
+    const b = bubbleRef.current
+    if (!b) return
+    const text = bubbleTextRef.current
+    if (text) {
+      b.textContent = text
+      // Place the bubble before showing it so it never flashes at the origin.
+      revealWhenPositioned(
+        b,
+        bubbleWidthRef.current || 120,
+        bubbleRevealTimerRef,
+        () => {
+          b.style.display = 'block'
+          positionBubble()
+        },
+      )
+    } else {
+      clearTimeout(bubbleRevealTimerRef.current)
+      b.style.display = 'none'
+    }
+  }
+
   function positionBubble() {
     const b = bubbleRef.current
     if (!b || b.style.display === 'none') return
@@ -1641,6 +1683,7 @@ function PetOverlay({
         ? { x: display.left, y: display.top }
         : undefined
 
+    ensureOverlayStyle()
     const controller = createCodexPet(host, {
       src: pet.atlasUrl,
       spriteVersionNumber: pet.spriteVersionNumber,
@@ -1659,7 +1702,6 @@ function PetOverlay({
     petRef.current = controller
     console.log('[dsh-codex-pet] ready —', pet.id)
 
-    ensureBubbleStyle()
     const bubble = document.createElement('div')
     bubble.className = 'codex-pet-bubble'
     bubble.style.display = 'none'
@@ -1670,6 +1712,7 @@ function PetOverlay({
     )
     host.appendChild(bubble)
     bubbleRef.current = bubble
+    syncProgressBubble()
 
     const summaryBubble = document.createElement('div')
     summaryBubble.className = 'codex-pet-summary-bubble'
@@ -1854,8 +1897,19 @@ function PetOverlay({
       positionSummaryBubble()
       positionJournal()
     }
+    const onOverlayResize = () => {
+      // An active bubble might not have had any place to appear on a page
+      // that opened narrow. Refresh it once the sprite has a visible box.
+      if (
+        bubble.style.display === 'none' &&
+        bubbleTextRef.current &&
+        host.clientWidth
+      )
+        syncProgressBubble()
+      onBubbleMove()
+    }
     window.addEventListener('pointermove', onBubbleMove)
-    window.addEventListener('resize', onBubbleMove)
+    window.addEventListener('resize', onOverlayResize)
 
     let petDragging = false
     const onDragDown = (event: PointerEvent) => {
@@ -1888,7 +1942,7 @@ function PetOverlay({
     return () => {
       window.removeEventListener('pointermove', look)
       window.removeEventListener('pointermove', onBubbleMove)
-      window.removeEventListener('resize', onBubbleMove)
+      window.removeEventListener('resize', onOverlayResize)
       controller.element.removeEventListener('pointerdown', onDragDown)
       controller.element.removeEventListener('pointerup', releaseSync)
       controller.element.removeEventListener('pointercancel', releaseSync)
@@ -2222,27 +2276,8 @@ function PetOverlay({
   }, [activity])
 
   react.useEffect(() => {
-    const b = bubbleRef.current
-    if (!b) return
-    if (showBubble && bubbleText) {
-      b.textContent = bubbleText
-      // Same rule as the summary bubble: place it before showing it, so a
-      // progress bubble can never flash in the corner either.
-      revealWhenPositioned(
-        b,
-        bubbleWidthRef.current || 120,
-        bubbleRevealTimerRef,
-        () => {
-          b.style.display = 'block'
-          bubbleWidthRef.current = b.offsetWidth || 120
-          positionBubble()
-        },
-      )
-    } else {
-      clearTimeout(bubbleRevealTimerRef.current)
-      b.style.display = 'none'
-    }
-  }, [showBubble, bubbleText])
+    syncProgressBubble()
+  }, [bubbleText])
 
   const hostEl = react.createElement('div', {
     ref,
@@ -3599,6 +3634,7 @@ export const __internals = {
   pinPlacement,
   bubblePlacement,
   clampPetPosition,
+  createCodexPet,
   bubbleContent,
   DEFAULT_PIN,
   REVEAL_RETRIES,

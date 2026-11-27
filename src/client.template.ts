@@ -62,6 +62,7 @@ CONFIG.look = Object.assign({}, DEFAULTS.look, RAW_CONFIG.look || {})
 const SPRITESHEET = '__SPRITESHEET_DATA_URI__'
 
 import * as react from 'react'
+import { PET_COMPACT_MEDIA } from '../packages/dsh-codex-pet/src/pet-viewport.js'
 
 // ================================================================
 // Codex pet renderer (framework-agnostic core).
@@ -224,7 +225,9 @@ function createCodexPet(
     return controller
   }
 
+  const compactViewport = window.matchMedia(PET_COMPACT_MEDIA)
   function place() {
+    if (compactViewport.matches) return
     const pin = options.pin
     if (pin && !dragging) {
       const pw = container.clientWidth || window.innerWidth
@@ -490,7 +493,8 @@ function bubbleContent(snap: Snapshot | null | undefined, activity: string) {
 // React shell.overlay entry.
 // ================================================================
 
-const BUBBLE_CSS =
+const OVERLAY_CSS =
+  `@media ${PET_COMPACT_MEDIA}{.codex-to-dsh-pet-host{display:none}}` +
   '.codex-to-dsh-pet-bubble{' +
   'position:absolute;min-width:96px;' +
   'max-width:min(440px,calc(100vw - 48px));padding:8px 12px;' +
@@ -506,13 +510,13 @@ const BUBBLE_CSS =
   'border:6px solid transparent;border-top-color:rgba(24,27,34,0.94);' +
   '}'
 
-function ensureBubbleStyle() {
+function ensureOverlayStyle() {
   try {
     if (!document.getElementById || !document.head) return
     if (document.getElementById('codex-to-dsh-pet-style')) return
     const style = document.createElement('style')
     style.id = 'codex-to-dsh-pet-style'
-    style.textContent = BUBBLE_CSS
+    style.textContent = OVERLAY_CSS
     document.head.appendChild(style)
   } catch (e) {
     /* non-critical */
@@ -585,6 +589,7 @@ function PetOverlay({ uiSession }: { uiSession: UiSession | undefined }) {
     const host = ref.current
     if (!host) return
 
+    ensureOverlayStyle()
     const pet = createCodexPet(host, {
       src: SPRITESHEET,
       spriteVersionNumber: CONFIG.spriteVersionNumber,
@@ -598,7 +603,6 @@ function PetOverlay({ uiSession }: { uiSession: UiSession | undefined }) {
     window.__pet = pet
     console.log('[codex-to-dsh-pet] ready —', CONFIG.name)
 
-    ensureBubbleStyle()
     const bubble = document.createElement('div')
     bubble.className = 'codex-to-dsh-pet-bubble'
     bubble.style.display = 'none'

@@ -19,7 +19,15 @@ global.document = {
   getElementById: () => null,
   head: { appendChild() {} },
 };
-global.window = { addEventListener() {}, removeEventListener() {}, innerWidth: 1000, innerHeight: 700 };
+const windowEvents = new EventTarget();
+global.window = Object.assign(windowEvents, {
+  innerWidth: 390,
+  innerHeight: 700,
+  matchMedia(query) {
+    if (query !== '(width < 768px)') throw new Error('unexpected pet media query: ' + query);
+    return { get matches() { return window.innerWidth < 768; } };
+  },
+});
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
 global.cancelAnimationFrame = () => {};
@@ -83,10 +91,16 @@ function render() {
 const el = render();
 console.log('component:', el.type, '/', el.props.className);
 const assert = require('node:assert/strict');
-const petBefore = createdEls.length;
 if (refStore[0]) refStore[0].current = makeEl();
 effectStore[0](); effectStore[1](); effectStore[2]();
-const petEl = createdEls[petBefore];
+const petEl = window.__pet.element;
+const style = createdEls.find(element => element.id === 'codex-to-dsh-pet-style');
+assert.ok(style.textContent.includes('@media (width < 768px){.' + el.props.className + '{display:none}}'),
+  'the exported overlay, including the sprite and bubble, is hidden on narrow viewports');
+assert.equal(petEl.style.left, undefined, 'no placement while compact');
+window.innerWidth = 768;
+window.dispatchEvent(new Event('resize'));
+assert.equal(petEl.style.left, '636px', 'placement resumes at the breakpoint');
 console.log('pet mounted:', !!petEl, '| debug handle:', !!global.window.__pet);
 sessionSnap.running = true;
 sessionSnap.runningCalls = [{ name: 'read' }];

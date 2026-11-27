@@ -451,6 +451,67 @@ test('pinPlacement keeps an empty or unknown pin in the bottom-right corner', ()
   assert.equal(DEFAULT_PIN, 'bottom-right');
 });
 
+test('compact viewport never repairs the saved position and restores it when widened', () => {
+  const viewport = new EventTarget();
+  Object.assign(viewport, {
+    innerWidth: 390,
+    innerHeight: 800,
+    matchMedia(query) {
+      assert.equal(query, '(width < 768px)');
+      return { get matches() { return viewport.innerWidth < 768; } };
+    },
+    __ModuleLoader__: { load(entry) { this.entry = entry; } },
+  });
+  const sprite = new EventTarget();
+  Object.assign(sprite, {
+    style: {},
+    getBoundingClientRect: () => ({ left: 300, top: 200 }),
+    setPointerCapture() {},
+    remove() {},
+  });
+  const host = {
+    get clientWidth() { return viewport.innerWidth; },
+    get clientHeight() { return viewport.innerHeight; },
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    appendChild() {},
+  };
+  new Function('window', 'document', 'requestAnimationFrame', 'cancelAnimationFrame', source)(
+    viewport, { createElement: () => sprite }, () => 1, () => {},
+  );
+  const { createCodexPet } = viewport.__ModuleLoader__.entry.factory(requireReactOnly).__internals;
+  const repairs = [];
+  const drags = [];
+  const pet = createCodexPet(host, {
+    position: { x: 300, y: 200 },
+    onPositionClamped: (pos) => repairs.push(pos),
+    onDragEnd: (pos) => drags.push(pos),
+  });
+  const resize = (width) => {
+    viewport.innerWidth = width;
+    viewport.dispatchEvent(new Event('resize'));
+  };
+  const pointer = (type) => sprite.dispatchEvent(Object.assign(new Event(type), {
+    button: 0, pointerType: 'mouse', pointerId: 1, clientX: 330, clientY: 210,
+  }));
+
+  assert.equal(pet.box, null, 'opening on a phone does not place or repair the pet');
+  resize(768);
+  assert.equal(pet.box.left, 300, 'the saved desktop position returns at the host breakpoint');
+  pointer('pointerdown');
+  assert.equal(pet.dragging, true);
+  resize(380);
+  assert.equal(pet.dragging, false, 'crossing into compact mode cancels an active drag');
+  pointer('pointercancel');
+  assert.deepEqual(drags, [], 'the interrupted drag does not save a position');
+  assert.deepEqual(repairs, [], 'narrow resizes do not save a repaired position');
+  resize(1024);
+  assert.equal(pet.box.left, 300);
+  viewport.innerHeight = 300;
+  resize(1024);
+  assert.deepEqual(repairs, [{ x: 300, y: 86 }], 'wide placement still repairs out-of-bounds positions');
+  pet.dispose();
+});
+
 test('bubblePlacement refuses a pet box it cannot trust', () => {
   const { bubblePlacement } = mod.__internals;
   const host = { left: 0, top: 0, height: 800 };
