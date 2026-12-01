@@ -187,6 +187,7 @@ function createCodexPet(
     WebkitUserSelect: 'none',
     cursor: 'grab',
     pointerEvents: 'auto',
+    WebkitAppRegion: 'no-drag',
   })
   container.appendChild(el)
 
@@ -980,7 +981,7 @@ const OVERLAY_CSS =
   'mask-image:linear-gradient(to bottom,transparent 0,#000 30px,#000 calc(100% - 26px),transparent 100%);' +
   '}' +
   '.codex-pet-journal::-webkit-scrollbar{display:none}' +
-  '.codex-pet-journal.visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}' +
+  '.codex-pet-journal.visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto;-webkit-app-region:no-drag}' +
   '.codex-pet-journal-item{' +
   'position:relative;' +
   'background:var(--cp-bubble-bg,rgba(24,27,34,0.92));' +
@@ -2285,15 +2286,16 @@ function PetOverlay({
     // Mount at the top-level (document.body) stacking context with a very
     // high z-index, so side drawers/panels (any shell.overlay sibling that
     // sits in a higher stacking context) can never cover the pet. The host
-    // is pointerEvents:none, so it only raises the small pet element (and
-    // its transient UI), never the whole panel. Falls back to in-place
-    // rendering when react-dom is unavailable.
+    // passes pointer events through to the shell. Reset the native app region
+    // too: DSH's body-portal rule would otherwise exclude the entire viewport
+    // from window dragging. Only the interactive pet and journal exclude their boxes.
     style: {
       position: 'fixed',
       inset: '0',
       pointerEvents: 'none',
+      WebkitAppRegion: 'initial',
       zIndex: 2147483000,
-    },
+    } as react.CSSProperties,
   })
   return createPortal ? createPortal(hostEl, document.body) : hostEl
 }

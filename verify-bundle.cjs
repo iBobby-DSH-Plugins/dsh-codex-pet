@@ -94,6 +94,7 @@ const assert = require('node:assert/strict');
 if (refStore[0]) refStore[0].current = makeEl();
 effectStore[0](); effectStore[1](); effectStore[2]();
 const petEl = window.__pet.element;
+assert.equal(petEl.style.WebkitAppRegion, 'no-drag', 'the exported sprite keeps its own drag interaction');
 const style = createdEls.find(element => element.id === 'codex-to-dsh-pet-style');
 assert.ok(style.textContent.includes('@media (width < 768px){.' + el.props.className + '{display:none}}'),
   'the exported overlay, including the sprite and bubble, is hidden on narrow viewports');

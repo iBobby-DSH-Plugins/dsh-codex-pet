@@ -27,6 +27,35 @@ assert.ok(factory, 'module loader captured the factory');
 const mod = factory(requireReactOnly);
 assert.ok(mod.__internals, 'internals hook exposed');
 
+test('the body portal leaves native window drag regions intact', (t) => {
+  const body = {};
+  let load;
+  const window = { __ModuleLoader__: { load: (def) => { load = def.factory; } } };
+  new Function('window', 'document', source)(window, { body });
+  const clientReact = { ...react, useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() };
+  const portal = {
+    createPortal(element, container) {
+      assert.equal(container, body);
+      return element;
+    },
+  };
+  const client = load((name) => ({ react: clientReact, 'react-dom': portal })[name]);
+  let renderOverlay;
+  client.apply({
+    sessions: {},
+    get() {},
+    effect(register) { t.after(register()); },
+    slots: {
+      inject(name, register) { if (name === 'shell.overlay') register(); },
+      register(_slot, render) { renderOverlay = render; },
+    },
+  });
+
+  const html = renderToString(renderOverlay({}));
+  assert.match(html, /class="codex-pet-host"/);
+  assert.match(html, /-webkit-app-region:initial/);
+});
+
 test('SoundControls renders the unified scenario panel', () => {
   const html = renderToString(react.createElement(mod.__internals.SoundControls, {
     sound: {
@@ -486,6 +515,7 @@ test('compact viewport never repairs the saved position and restores it when wid
     onPositionClamped: (pos) => repairs.push(pos),
     onDragEnd: (pos) => drags.push(pos),
   });
+  assert.equal(sprite.style.WebkitAppRegion, 'no-drag', 'the sprite keeps its own drag interaction');
   const resize = (width) => {
     viewport.innerWidth = width;
     viewport.dispatchEvent(new Event('resize'));

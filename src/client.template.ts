@@ -148,6 +148,7 @@ function createCodexPet(
     WebkitUserSelect: 'none',
     cursor: 'grab',
     pointerEvents: 'auto',
+    WebkitAppRegion: 'no-drag',
   })
   container.appendChild(el)
 
