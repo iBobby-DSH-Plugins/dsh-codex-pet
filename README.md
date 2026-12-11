@@ -15,7 +15,7 @@
 需要已安装 DSH、Node.js，以及 DSH 插件安装所需的 pnpm。从本 fork 获取代码：
 
 ```sh
-git clone https://github.com/iBobbyTS/dsh-codex-pet.git
+git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git
 cd dsh-codex-pet
 dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
 ```

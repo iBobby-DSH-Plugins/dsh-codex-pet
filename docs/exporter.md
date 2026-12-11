@@ -11,7 +11,7 @@
 **第 1 步：拿到代码**
 
 - 点仓库页绿色 **Code → Download ZIP**，下载后**解压**，得到一个 `dsh-codex-pet` 文件夹；
-- 或命令行克隆：`git clone https://github.com/iBobbyTS/dsh-codex-pet.git`
+- 或命令行克隆：`git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git`
 
 **第 2 步：打开 PowerShell（位置要对）**
 

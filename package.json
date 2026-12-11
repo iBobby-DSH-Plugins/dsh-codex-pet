@@ -22,11 +22,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iBobbyTS/dsh-codex-pet.git"
+    "url": "git+https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git"
   },
-  "homepage": "https://github.com/iBobbyTS/dsh-codex-pet#readme",
+  "homepage": "https://github.com/iBobby-DSH-Plugins/dsh-codex-pet#readme",
   "bugs": {
-    "url": "https://github.com/iBobbyTS/dsh-codex-pet/issues"
+    "url": "https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/issues"
   },
   "packageManager": "pnpm@10.28.2",
   "devDependencies": {

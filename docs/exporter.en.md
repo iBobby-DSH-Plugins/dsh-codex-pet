@@ -13,7 +13,7 @@ The exporter retains its existing automated validation scope. The isolated Web c
 **Step 1: Get the code**
 
 - Click the green **Code → Download ZIP** button on the repo page, download and **unzip** it to get a `dsh-codex-pet` folder;
-- Or clone from the command line: `git clone https://github.com/iBobbyTS/dsh-codex-pet.git`
+- Or clone from the command line: `git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git`
 
 **Step 2: Open PowerShell (in the right place)**
 

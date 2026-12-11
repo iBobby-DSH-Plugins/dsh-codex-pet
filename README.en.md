@@ -15,7 +15,7 @@ Verified: DSH 0.2.2-rc.2 (source review, automated checks, and isolated Web runt
 Install DSH, Node.js, and pnpm for DSH plugin installation. Clone this fork:
 
 ```sh
-git clone https://github.com/iBobbyTS/dsh-codex-pet.git
+git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git
 cd dsh-codex-pet
 dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
 ```

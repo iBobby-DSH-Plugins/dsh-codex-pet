@@ -40,13 +40,13 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iBobbyTS/dsh-codex-pet.git"
+    "url": "git+https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git"
   },
   "scripts": {
     "test": "pnpm --dir ../.. test"
   },
-  "homepage": "https://github.com/iBobbyTS/dsh-codex-pet#readme",
+  "homepage": "https://github.com/iBobby-DSH-Plugins/dsh-codex-pet#readme",
   "bugs": {
-    "url": "https://github.com/iBobbyTS/dsh-codex-pet/issues"
+    "url": "https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/issues"
   }
 }
