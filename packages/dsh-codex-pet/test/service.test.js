@@ -14,6 +14,10 @@ import { join } from 'node:path'
 import { PetService } from '../lib/service.js'
 import { makeCodexPetRoutes, SOUND_ROUTE } from '../lib/routes.js'
 import { inject } from '../lib/index.js'
+import { Context } from '@deepseek-ai/cordis'
+import WebServer from '@deepseek-ai/dsh-host-webserver'
+
+const owner = { principal: { kind: 'owner' } }
 
 const PET_ENTRY = {
   id: 'nastya',
@@ -260,7 +264,7 @@ test('sound route rejects an unknown track instead of serving done', () => {
     writeHead(status) { this.status = status },
     end(body) { this.body = String(body) },
   }
-  route.handler({ method: 'GET', url: SOUND_ROUTE + '?track=typo' }, response)
+  route.handler({ method: 'GET', url: SOUND_ROUTE + '?track=typo' }, response, owner)
   assert.equal(response.status, 400)
   assert.match(response.body, /unknown-track/)
   assert.equal(requestedTrack, null)
@@ -275,7 +279,7 @@ test('journal route requires a session instead of aggregating sessions', () => {
     writeHead(status) { this.status = status },
     end(body) { this.body = String(body) },
   }
-  route.handler({ method: 'GET', url: '/api/codex-pet/journal?limit=30' }, response)
+  route.handler({ method: 'GET', url: '/api/codex-pet/journal?limit=30' }, response, owner)
   assert.equal(response.status, 400)
   assert.match(response.body, /missing-session/)
 })
@@ -287,7 +291,7 @@ test('journal route returns 500 when the synchronous read throws', async () => {
     route.handler({ method: 'GET', url: '/api/codex-pet/journal?session=session-a' }, {
       writeHead(status) { this.status = status },
       end(body) { resolve({ status: this.status, body: String(body) }) },
-    })
+    }, owner)
   })
   assert.equal(response.status, 500)
 	assert.match(response.body, /journal-read-failed/)
@@ -304,7 +308,7 @@ test('journal route returns all persisted records when requested for manual cove
 		route.handler({ method: 'GET', url: '/api/codex-pet/journal?session=session-a&all=1' }, {
 			writeHead(status) { this.status = status },
 			end(body) { resolve({ status: this.status, body: String(body) }) },
-		})
+		}, owner)
 	})
 	assert.equal(response.status, 200)
 	assert.equal(listed, false)
@@ -325,7 +329,7 @@ test('LLM routes report no-llm-service when the optional service is absent', asy
       writeHead(status) { this.status = status },
       end(body) { this.body = String(body); resolve(this) },
     }
-    route.handler(req, response)
+    route.handler(req, response, owner)
   })
   const models = await call(routes.find((item) => item.path === '/api/codex-pet/models'), { method: 'GET' })
   assert.equal(models.status, 500)
@@ -608,3 +612,62 @@ test('legacy progress preferences migrate to model work with explicit new prefer
     assert.ok(!('showOutput' in migrated));
   }
 });
+
+test('all pet routes reject absent and non-owner peers before handling requests', async () => {
+  const routes = makeCodexPetRoutes({ service: {}, getLlm: () => assert.fail('unexpected model access') })
+  for (const route of routes) {
+    assert.equal(route.auth, 'required', route.path)
+    for (const peer of [undefined, { principal: { kind: 'share-viewer' } }]) {
+      const request = new Proxy({}, { get() { assert.fail('request read before authorization') } })
+      let status
+      let body
+      await route.handler(request, {
+        writeHead(code, headers) {
+          status = code
+          assert.match(headers['cache-control'], /no-store/)
+        },
+        end(text) { body = JSON.parse(text) },
+      }, peer)
+      assert.equal(status, 403, route.path)
+      assert.deepEqual(body, { ok: false, error: 'forbidden' })
+    }
+  }
+})
+
+test('DSH WebServer passes the admitted principal to journal, configuration and asset handlers', async t => {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
+  let kind = 'share-viewer'
+  const signal = new AbortController().signal
+  ctx.on('webserver/authorize', () => ({
+    kind: 'allow',
+    peer: { ctx, signal, id: 'browser', principal: { kind }, interactions: 'none', async dispose() {} },
+  }))
+  const accessed = []
+  const service = {
+    journalList(session) { accessed.push(session); return [] },
+    setConfig(value) { accessed.push(value); return { ok: true } },
+    registry: { byId(id) { accessed.push(id); return undefined } },
+  }
+  const routes = makeCodexPetRoutes({ service, getLlm: () => assert.fail('unexpected model access') })
+  for (const route of routes) ctx.webServer.register(route)
+  const request = (path, options) => fetch(ctx.webServer.getOrigin() + path, options)
+  const journal = '/api/codex-pet/journal?session=selected'
+  const config = '/api/codex-pet/set-config'
+  const asset = '/codex-pet/local/pet.json'
+  const change = { method: 'POST', body: JSON.stringify({ size: 128 }) }
+  assert.equal((await request(journal)).status, 403)
+  assert.equal((await request(config, change)).status, 403)
+  assert.equal((await request(asset)).status, 403)
+  assert.equal((await request('/api/codex-pet/summarize', change)).status, 403)
+  assert.deepEqual(accessed, [])
+  kind = 'owner'
+  const response = await request(journal)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  assert.deepEqual(await response.json(), { records: [] })
+  assert.equal((await request(config, change)).status, 200)
+  assert.equal((await request(asset)).status, 404)
+  assert.deepEqual(accessed, ['selected', { size: 128 }, 'local'])
+})

@@ -45,7 +45,7 @@ $devManifest = Get-Content (Join-Path $workspace 'package.json') -Raw | ConvertF
 $runtimeManifest = [ordered]@{
     name = $pluginName; version = $devManifest.version; type = 'module';
     main = 'lib/index.js'; exports = @{ '.' = './lib/index.js'; './client' = './lib/client.js' };
-    files = @('lib'); dsh = $devManifest.dsh; license = $devManifest.license
+    files = @('lib'); engines = $devManifest.engines; dsh = $devManifest.dsh; license = $devManifest.license
 }
 $pkgPath = Join-Path $pluginDst 'package.json'
 [System.IO.File]::WriteAllText($pkgPath, ($runtimeManifest | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))

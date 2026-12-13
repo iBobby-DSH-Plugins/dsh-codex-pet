@@ -893,7 +893,7 @@ window.__ModuleLoader__.load({
 		* (authoritative for partial/runningCalls/requests/eventNodes), on 0.1.x
 		* the retired flat snapshot.
 		*/
-		function mergeConversationSnapshot(binding, live, session, chat, status) {
+		function mergeConversationSnapshot(binding, live, session, chat, pendingInteraction) {
 			chat = chat?.legacy ?? chat;
 			if (!binding && !live && !session && !chat) return null;
 			const projection = legacyProjectionOf(live);
@@ -903,12 +903,12 @@ window.__ModuleLoader__.load({
 			const liveTurns = live && live.turnEnds;
 			const chatTurns = chat && chat.turnEnds;
 			const bindingId = binding ? binding.key !== void 0 ? binding.key : binding.props && binding.props.sessionId : void 0;
-			const pendingSource = status?.pendingInteraction !== void 0 ? [status.pendingInteraction] : session?.pending ?? live?.pending;
+			const pendingSource = pendingInteraction === void 0 ? [] : [pendingInteraction];
 			const openState = session && session.openState !== void 0 ? session.openState : live ? live.openState : void 0;
 			return {
 				sessionId: bindingId || session && session.sessionId || live && live.sessionId || null,
 				running: !!(session ? session.running : live && live.running),
-				pending: Array.isArray(pendingSource) ? pendingSource : [],
+				pending: pendingSource,
 				openState: openState === void 0 ? null : openState,
 				partial: chatPartial || live && live.partial || null,
 				runningCalls: chatCalls && chatCalls.length > 0 ? chatCalls : liveCalls || [],
@@ -932,8 +932,9 @@ window.__ModuleLoader__.load({
 			const sessionSnap = react.useSyncExternalStore((cb) => sessionSource ? sessionSource.subscribe(cb) : () => {}, () => sessionSource ? sessionSource.getSnapshot() : null);
 			const trajectorySnap = react.useSyncExternalStore((cb) => trajectorySource ? trajectorySource.subscribe(cb) : () => {}, () => trajectorySource ? trajectorySource.getSnapshot() : null);
 			const chatSnap = react.useSyncExternalStore((cb) => chatSource ? chatSource.subscribe(cb) : () => {}, () => chatSource ? chatSource.getSnapshot() : null);
-			const statusSource = uiSession && uiSession.sessionStatus;
-			const status = react.useSyncExternalStore((cb) => statusSource ? statusSource.subscribe(cb) : () => {}, () => statusSource ? statusSource.getSnapshot() : void 0)?.get(carrier?.key);
+			const statusSource = uiSession && uiSession.pendingInteractions;
+			const statuses = react.useSyncExternalStore((cb) => statusSource ? statusSource.subscribe(cb) : () => {}, () => statusSource ? statusSource.getSnapshot() : void 0);
+			const status = carrier?.key === void 0 ? void 0 : statuses?.get(carrier.key);
 			const live = trajectorySnap || sessionSnap;
 			return react.useMemo(() => mergeConversationSnapshot(carrier, live, sessionSnap, chatSnap, status), [
 				carrier,

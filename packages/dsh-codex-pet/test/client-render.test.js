@@ -405,11 +405,11 @@ test('mergeConversationSnapshot folds the current host bindings into one snapsho
 
   for (const kind of ['approval', 'question', 'plan-review']) {
     const interaction = { kind, key: 'request-1', sessionId: 'session-7' };
-    const waiting = mergeConversationSnapshot(binding, trajectory, session, undefined, { pendingInteraction: interaction });
+    const waiting = mergeConversationSnapshot(binding, trajectory, session, undefined, interaction);
     assert.deepEqual(waiting.pending, [interaction]);
     assert.equal(deriveActivity(waiting), 'waiting', 'an actual user interaction takes precedence');
   }
-  const cleared = mergeConversationSnapshot(binding, trajectory, session, undefined, { pendingInteraction: undefined });
+  const cleared = mergeConversationSnapshot(binding, trajectory, session, undefined, undefined);
   assert.equal(deriveActivity(cleared), 'running', 'answering the interaction resumes activity');
 
   // Legacy host: the flat snapshot keeps its own nodes/turnEnds instead of a rebuild.
@@ -737,11 +737,11 @@ test('current host interaction source follows the selected binding, not another 
     session: observable('session', () => ({ sessionId: selected, running: true, pendingSubmissions: [{ id: 'echo' }] })),
     chat: observable('chat', () => ({ legacy: { runningCalls: [{ name: 'bash' }] } })),
   } }));
-  const uiSession = { adapter: { current: binding }, sessionStatus: observable('status', () => statuses) };
+  const uiSession = { adapter: { current: binding }, pendingInteractions: observable('status', () => statuses) };
   const uiSource = observable('service', () => uiSession);
   const read = () => runtime.__internals.useConversationSnapshot(null, uiSource);
   try {
-    statuses.set('fork', { pendingInteraction: { kind: 'approval', key: 'approve-fork' } });
+    statuses.set('fork', { kind: 'approval', key: 'approve-fork', sessionId: 'fork' });
     assert.equal(runtime.deriveActivity(read()), 'running', 'another session cannot change this pet activity');
     selected = 'fork';
     assert.equal(read().sessionId, 'fork');

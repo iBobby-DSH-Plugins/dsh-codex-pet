@@ -34,21 +34,9 @@
 
 ## DSH compatibility
 
-DSH gates every profile plugin row on its `@deepseek-ai/dsh*` **peerDependencies**:
-a peer range the running DSH version does not satisfy disables the **whole row**
-(no pet, no settings section) with
-`Plugin … is incompatible with dsh …: peerDependencies …`.
+The exported package and the runtime declare `engines.dsh` as `0.3.0-rc.1`. DSH checks that requirement before activation. The runtime also pins its Host webserver and Client Slot peers to the inspected release. React 19 comes from the host's module table.
 
-The runtime pins its Host and Client slot peers to the inspected release:
-
-```json
-"@deepseek-ai/dsh-client-ui-slots": "0.2.2-rc.2",
-"@deepseek-ai/dsh-host-webserver": "0.2.2-rc.2"
-```
-
-The former `>=0.1.0-rc.6` ranges do not admit the `0.2.2-rc.2` prerelease under SemVer and can cause pnpm to select old Host packages. The exact peers keep installation and development types on the target release.
-
-This fork has source-contract and minimal automated checks for DSH **0.2.2-rc.2**. Isolated Web runtime checks verified HTTP 200 and rendering for the bundled v2 atlas, size 140 and drag-position persistence, local-model-fixture summaries and journal entries, and completion audio-node playback. Other locally discovered user pets were read only. Desktop and hardware sound quality remain untested. The optional exporter retains its automated validation scope; exported-plugin installation in Web was not tested.
+Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
 
 Legacy 0.1.x fallback code remains without a validation claim. The obsolete `@deepseek-ai/dsh-client-runtime` peer is not declared: DSH 0.2.0-rc.1 removed that package.
 
@@ -66,7 +54,7 @@ the pet appeared but never spoke). The overlay now reads the internal
   the chat hook is absent (its own `partial` only fills in once its target has
   accumulated chunks);
 - `hooks.session` → `running`, `openState`;
-- `uiSession.sessionStatus` for the selected binding key → `pendingInteraction` (approval, question, or plan review). `pendingSubmissions` are submission echoes, not requests for human input;
+- `uiSession.pendingInteractions` maps each binding key directly to the current request (approval, question, or plan review). `pendingSubmissions` are submission echoes, not requests for human input;
 - `nodes` / `turnEnds` are rebuilt from the trajectory event nodes, keeping the
   done chime and the periodic summaries working. `ui-trajectory` pushes the
   **finalized node itself** into `eventNodes` (`{ kind: "user" | "assistant" |
@@ -171,6 +159,8 @@ src/                  # TS edit sources; lib/ contains generated runtime JS/maps
 
 ### API
 
+Every runtime endpoint requires an authenticated Host owner, including atlas files and audio overrides. Authenticated viewers receive HTTP 403 before the handler reads a body, accesses local files or requests a model. Private responses use `Cache-Control: private, no-store`. The optional standalone exporter embeds its artwork and registers no HTTP routes.
+
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/codex-pet/pets` | GET | pet registry (list of definitions) |
@@ -195,12 +185,12 @@ overrides are stored under `~/.dsh/pets/sounds/` and survive plugin updates.
 
 ## Validation
 
-Run `pnpm test` from the repository root. DSH 0.2.2-rc.2 was checked against source contracts and automated tests; these checks do not establish a real Desktop end-to-end result.
+Run `pnpm test` from the repository root. DSH 0.3.0-rc.1 was checked against source contracts and automated tests; these checks do not establish a real Desktop end-to-end result.
 
 See [LEGAL](../LEGAL.md) for assets and [AGENTS](../AGENTS.md) for development boundaries.
 
 ## Development and delivery
 
-Use Node 24.11.0, `pnpm@10.28.2`, and `pnpm install --frozen-lockfile` at the repository root. The pnpm workspace has one lockfile. `pnpm typecheck` separates Host and browser environments. `pnpm build:runtime` builds the nested runtime and generic exporter template without reading artwork/config.json or touching exported `lib/client.js`. `pnpm test` builds a temporary candidate and runs runtime, template and synthetic v1/v2 export checks. `pnpm check:dist` compares generated file sets and contents, packs the nested runtime, and tests clean installation/Host loading. `pnpm check` combines those checks.
+Use Node 24.22.3, `pnpm@10.28.2`, and `pnpm install --frozen-lockfile` at the repository root. The pnpm workspace has one lockfile. `pnpm typecheck` separates Host and browser environments. `pnpm build:runtime` builds the nested runtime and generic exporter template without reading artwork/config.json or touching exported `lib/client.js`. `pnpm test` builds a temporary candidate and runs runtime, template and synthetic v1/v2 export checks. `pnpm check:dist` compares generated file sets and contents, packs the nested runtime, and tests clean installation/Host loading. `pnpm check` combines those checks.
 
 Install `packages/dsh-codex-pet` or its packed `.tgz`; the root development package is not the runtime installation target. Both installation forms consume prebuilt files. `build.js` remains an explicit artwork/configuration exporter; its per-pet output removes the template's source-map URL. Installer scripts copy prebuilt runtime files and only runtime manifest fields into exported pets. After `pnpm check`, `pnpm test:installers /path/to/pwsh` exercises both PowerShell installers twice in a temporary DSH_HOME (also run by CI). macOS PowerShell 7.5.2 file-copy/patch checks passed; Windows and real Desktop interaction remain platform checks.

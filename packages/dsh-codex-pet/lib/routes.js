@@ -37,7 +37,10 @@ function mimeFor(file) {
 }
 /** Write one JSON response. */
 function json(res, status, body) {
-	res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+	res.writeHead(status, {
+		"content-type": "application/json; charset=utf-8",
+		"cache-control": "private, no-store"
+	});
 	res.end(JSON.stringify(body));
 }
 /** Require the method or answer 405. */
@@ -198,7 +201,7 @@ function assetHandler(registry) {
 			res.writeHead(200, {
 				"content-type": "application/json; charset=utf-8",
 				"content-length": String(body.byteLength),
-				"cache-control": "no-cache"
+				"cache-control": "private, no-store"
 			});
 			if (req.method === "HEAD") {
 				res.end();
@@ -216,7 +219,7 @@ function assetHandler(registry) {
 			res.writeHead(200, {
 				"content-type": mimeFor(file),
 				"content-length": String(body.byteLength),
-				"cache-control": "no-cache"
+				"cache-control": "private, no-store"
 			});
 			if (req.method === "HEAD") {
 				res.end();
@@ -262,7 +265,7 @@ function importRoute(service) {
 }
 /**
 * Stream the effective task-finished chime (user override first, then the
-* built-in asset). no-cache so a freshly uploaded file takes effect at once.
+* built-in asset). Never cache private audio across principals.
 */
 function soundRoute(service) {
 	return {
@@ -290,7 +293,7 @@ function soundRoute(service) {
 				res.writeHead(200, {
 					"content-type": mimeFor(file),
 					"content-length": String(body.byteLength),
-					"cache-control": "no-cache"
+					"cache-control": "private, no-store"
 				});
 				res.end(body);
 			}, () => json(res, 404, {
@@ -458,7 +461,20 @@ function makeCodexPetRoutes({ service, getLlm }) {
 		service,
 		getLlm
 	}), journalRoute(service));
-	return routes;
+	return routes.map(({ handler, ...route }) => ({
+		...route,
+		auth: "required",
+		handler(req, res, peer) {
+			if (peer?.principal.kind !== "owner") {
+				json(res, 403, {
+					ok: false,
+					error: "forbidden"
+				});
+				return;
+			}
+			return handler(req, res, peer);
+		}
+	}));
 }
 export { PET_API_PREFIX, PET_ASSET_PREFIX, SOUND_ROUTE, makeCodexPetRoutes };
 

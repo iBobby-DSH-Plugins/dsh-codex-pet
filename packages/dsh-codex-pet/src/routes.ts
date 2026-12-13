@@ -50,7 +50,10 @@ function mimeFor(file: string) {
 
 /** Write one JSON response. */
 function json(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'private, no-store',
+  })
   res.end(JSON.stringify(body))
 }
 
@@ -240,7 +243,7 @@ function assetHandler(
       res.writeHead(200, {
         'content-type': 'application/json; charset=utf-8',
         'content-length': String(body.byteLength),
-        'cache-control': 'no-cache',
+        'cache-control': 'private, no-store',
       })
       if (req.method === 'HEAD') {
         res.end()
@@ -259,7 +262,7 @@ function assetHandler(
         res.writeHead(200, {
           'content-type': mimeFor(file!),
           'content-length': String(body.byteLength),
-          'cache-control': 'no-cache',
+          'cache-control': 'private, no-store',
         })
         if (req.method === 'HEAD') {
           res.end()
@@ -310,7 +313,7 @@ function importRoute(service: PetService): WebRoute {
 
 /**
  * Stream the effective task-finished chime (user override first, then the
- * built-in asset). no-cache so a freshly uploaded file takes effect at once.
+ * built-in asset). Never cache private audio across principals.
  */
 function soundRoute(service: PetService): WebRoute {
   return {
@@ -333,7 +336,7 @@ function soundRoute(service: PetService): WebRoute {
           res.writeHead(200, {
             'content-type': mimeFor(file!),
             'content-length': String(body.byteLength),
-            'cache-control': 'no-cache',
+            'cache-control': 'private, no-store',
           })
           res.end(body)
         },
@@ -533,5 +536,17 @@ export function makeCodexPetRoutes({ service, getLlm }: RouteDeps): WebRoute[] {
     summarizeRoute({ service, getLlm }),
     journalRoute(service),
   )
-  return routes
+  // Authentication also admits shared viewers. Every endpoint here uses
+  // owner-scoped files, settings, session data or the owner's model route.
+  return routes.map(({ handler, ...route }): WebRoute => ({
+    ...route,
+    auth: 'required',
+    handler(req, res, peer) {
+      if (peer?.principal.kind !== 'owner') {
+        json(res, 403, { ok: false, error: 'forbidden' })
+        return
+      }
+      return handler(req, res, peer)
+    },
+  }))
 }

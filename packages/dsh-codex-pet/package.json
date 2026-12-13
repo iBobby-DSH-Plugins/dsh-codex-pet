@@ -1,10 +1,10 @@
 {
   "name": "@signalight/dsh-codex-pet",
   "version": "0.5.0",
-  "description": "DSH web-GUI pet runtime: renders Codex spritesheet-atlas pets (v1/v2) with drag/wave/jump, live activity poses and progress bubbles. \u628a Codex \u684c\u5ba0\u56fe\u96c6\u6e32\u67d3\u4e3a DSH \u7f51\u9875\u684c\u5ba0\u7684\u8fd0\u884c\u65f6\u63d2\u4ef6\u3002",
+  "description": "DSH web-GUI pet runtime: renders Codex spritesheet-atlas pets (v1/v2) with drag/wave/jump, live activity poses and progress bubbles. 把 Codex 桌宠图集渲染为 DSH 网页桌宠的运行时插件。",
   "type": "module",
   "engines": {
-    "dsh": ">=0.2.2-rc.1"
+    "dsh": "0.3.0-rc.1"
   },
   "main": "lib/index.js",
   "exports": {
@@ -31,10 +31,10 @@
     }
   },
   "peerDependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "@deepseek-ai/dsh-client-ui-slots": "*",
-    "@deepseek-ai/dsh-host-webserver": "*"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1"
   },
   "devDependencies": {},
   "license": "MIT",

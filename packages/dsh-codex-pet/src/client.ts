@@ -1227,7 +1227,7 @@ function mergeConversationSnapshot(
   live: Snapshot | null | undefined,
   session: Snapshot | null | undefined,
   chat: Snapshot | null | undefined,
-  status: { pendingInteraction?: unknown } | undefined,
+  pendingInteraction: unknown,
 ): Snapshot | null {
   // Current ChatSnapshot keeps its flat tail under legacy.
   chat = chat?.legacy ?? chat
@@ -1251,10 +1251,7 @@ function mergeConversationSnapshot(
       : binding.props && binding.props.sessionId
     : undefined
   // Submission echoes are not requests for user interaction.
-  const pendingSource =
-    status?.pendingInteraction !== undefined
-      ? [status.pendingInteraction]
-      : (session?.pending ?? live?.pending)
+  const pendingSource = pendingInteraction === undefined ? [] : [pendingInteraction]
   const openState =
     session && session.openState !== undefined
       ? session.openState
@@ -1268,7 +1265,7 @@ function mergeConversationSnapshot(
       (live && live.sessionId) ||
       null,
     running: !!(session ? session.running : live && live.running),
-    pending: Array.isArray(pendingSource) ? pendingSource : [],
+    pending: pendingSource,
     openState: openState === undefined ? null : openState,
     partial: chatPartial || (live && live.partial) || null,
     runningCalls:
@@ -1325,12 +1322,12 @@ function useConversationSnapshot(
     () => (chatSource ? chatSource.getSnapshot() : null),
   )
 
-  const statusSource = uiSession && uiSession.sessionStatus
+  const statusSource = uiSession && uiSession.pendingInteractions
   const statuses = react.useSyncExternalStore(
     (cb) => (statusSource ? statusSource.subscribe(cb) : () => {}),
     () => (statusSource ? statusSource.getSnapshot() : undefined),
   )
-  const status = statuses?.get(carrier?.key)
+  const status = carrier?.key === undefined ? undefined : statuses?.get(carrier.key)
   const live = trajectorySnap || sessionSnap
   return react.useMemo(
     () =>

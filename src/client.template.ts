@@ -532,16 +532,16 @@ function useSource<T>(source: Source<T> | undefined) {
 }
 
 function useConversationSnapshot(uiSession: UiSession | undefined) {
-  const binding = useSource(uiSession!.adapter!.current)
-  const session = useSource(binding!.hooks!.session)
-  const chat = useSource(binding!.hooks!.chat)
-  const statuses = useSource(uiSession!.sessionStatus)
-  if (binding!.key === undefined || session === undefined) return null
-  const pending = statuses?.get(binding!.key)?.pendingInteraction
+  const binding = useSource(uiSession?.adapter?.current)
+  const session = useSource(binding?.hooks?.session)
+  const chat = useSource(binding?.hooks?.chat)
+  const statuses = useSource(uiSession?.pendingInteractions)
+  if (binding?.key === undefined || session === undefined) return null
+  const pending = statuses?.get(binding.key)
   return {
     running: session.running,
-    runningCalls: chat?.legacy!.runningCalls ?? [],
-    partial: chat?.legacy!.partial ?? null,
+    runningCalls: chat?.legacy?.runningCalls ?? [],
+    partial: chat?.legacy?.partial ?? null,
     pending: pending === undefined ? [] : [pending],
   }
 }

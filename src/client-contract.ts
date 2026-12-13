@@ -105,9 +105,7 @@ export interface Binding {
 export interface UiSession {
   adapter?: { current?: Source<Binding | undefined> }
   current?: Source<Binding | undefined>
-  sessionStatus?: Source<
-    Map<string | undefined, { pendingInteraction?: unknown }>
-  >
+  pendingInteractions?: Source<ReadonlyMap<string, unknown>>
 }
 export interface Sessions {
   currentProvideInfo?: Source<Binding | undefined>

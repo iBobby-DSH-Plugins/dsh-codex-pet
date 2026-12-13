@@ -19,6 +19,8 @@ try {
   assert.equal(registration.id,config.name);assert.equal(typeof registration.factory,'function')
  }
  const installer=readFileSync('install-to-dsh.ps1','utf8')
+ assert.ok(installer.includes('engines = $devManifest.engines'))
+ assert.equal(JSON.parse(readFileSync('package.json','utf8')).engines.dsh,'0.3.0-rc.1')
  assert.ok(installer.includes('$runtimeManifest'));assert.ok(!installer.includes("Copy-Item (Join-Path $workspace 'package.json')"))
  assert.ok(readFileSync('install-runtime.ps1','utf8').includes("Join-Path $pkgDir 'lib'"))
  console.log('PASS: v1/v2 synthetic exporter, package identity and map removal; installer file-selection contract')

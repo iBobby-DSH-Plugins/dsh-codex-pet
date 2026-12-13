@@ -4,7 +4,7 @@ Runtime package of the [iBobby-DSH-Plugins/dsh-codex-pet fork](https://github.co
 
 ## Compatibility
 
-Verified: DSH 0.2.2-rc.2 (source review, automated checks, and isolated Web runtime checks): bundled v2 atlas rendering, size and drag-position persistence, local-model-fixture summaries and journal entries, and completion audio-node playback. Desktop and hardware sound quality remain untested.
+Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
 
 ## Install
 

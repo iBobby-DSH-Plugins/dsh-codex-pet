@@ -61,6 +61,7 @@ console.log('deriveActivity(idle) ->', mod.deriveActivity({ running: false, runn
 // apply 注册
 let registerArgs = null;
 const sessionSnap = { running: false, runningCalls: [], partial: null, pending: [] };
+const interactions = new Map();
 const ctx = {
   slots: {
     register(o, c) { registerArgs = { options: o, component: c }; return () => {}; },
@@ -74,7 +75,7 @@ const ctx = {
       } }),
       subscribe: () => () => {},
     } },
-    sessionStatus: { getSnapshot: () => new Map(), subscribe: () => () => {} },
+    pendingInteractions: { getSnapshot: () => interactions, subscribe: () => () => {} },
   },
 };
 mod.apply(ctx);
@@ -109,6 +110,13 @@ render(); effectStore[1](); effectStore[2]();
 const bubble = createdEls.find(element => element.className === 'codex-to-dsh-pet-bubble');
 assert.ok(bubble.textContent.includes('read'), 'current chat tool reaches the bubble');
 assert.equal(bubble.style.display, 'block');
+interactions.set('another-session', { key: 'question', kind: 'question' });
+render(); effectStore[1](); effectStore[2]();
+assert.equal(bubble.style.display, 'block', 'another session cannot hide this tool');
+interactions.set('session-1', { key: 'approval', kind: 'approval' });
+render(); effectStore[1](); effectStore[2]();
+assert.equal(window.__pet.animation, 'waiting');
+interactions.clear();
 sessionSnap.running = false;
 sessionSnap.runningCalls = [];
 render(); effectStore[1](); effectStore[2]();
