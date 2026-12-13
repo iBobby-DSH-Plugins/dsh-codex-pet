@@ -18,6 +18,11 @@ const renderToString = req('react-dom/server').renderToString;
 let factory = null;
 const fakeWindow = { __ModuleLoader__: { load: (def) => { factory = def.factory; } } };
 const requireReactOnly = (name) => {
+  if (name === '@deepseek-ai/dsh-client-ui-primitives') return {
+    Button: 'button', Input: 'input', Menu: ({anchor}) => anchor, IconChevronDownOutlineRegular: 'svg',
+    Checkbox: ({label, checked, disabled}) => react.createElement('label', null,
+      react.createElement('input', {type: 'checkbox', checked, disabled, readOnly: true}), label),
+  };
   if (name === 'react') return react;
   throw new Error('client.js required unexpected module: ' + name);
 };
@@ -708,6 +713,7 @@ test('current host interaction source follows the selected binding, not another 
     useMemo: calculate => calculate(),
   };
   const runtime = factory(name => {
+    if (name === '@deepseek-ai/dsh-client-ui-primitives') return requireReactOnly(name);
     assert.equal(name, 'react');
     return hookReact;
   });

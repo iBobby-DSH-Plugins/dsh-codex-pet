@@ -1,3 +1,4 @@
+import { Button, Checkbox, IconChevronDownOutlineRegular, Input, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
   Display,
   Summary,
@@ -2255,43 +2256,37 @@ function bubblePlacement(
 const REVEAL_RETRIES = 12
 const REVEAL_RETRY_MS = 100
 
+function ChoiceField({ label, value, items, disabled, change }: {
+  label: string
+  value: string
+  items: { id: string; label: string }[]
+  disabled?: boolean
+  change: (id: string) => void
+}) {
+  const [open, setOpen] = react.useState(false)
+  return field(label, react.createElement(Menu, {
+    open, items, selectedId: value, portal: true, align: 'end',
+    onClose: () => setOpen(false),
+    onSelect: id => { setOpen(false); if (id !== value) change(id) },
+    anchor: react.createElement(Button, {
+      variant: 'outline', disabled, 'aria-label': label, 'aria-expanded': open,
+      'aria-haspopup': 'menu', onClick: () => setOpen(!open),
+      style: { justifyContent: 'space-between', width: '100%', minWidth: 0 },
+    }, items.find(item => item.id === value)?.label ?? value, react.createElement(IconChevronDownOutlineRegular)),
+  }))
+}
+
 function field(label: string, control: React.ReactNode) {
   return react.createElement(
-    'label',
-    { style: { display: 'grid', gap: '4px', fontSize: '13px' } },
-    react.createElement('span', { style: { color: '#9aa0a6' } }, label),
+    react.isValidElement(control) && control.type === Menu ? 'div' : 'label',
+    { style: { display: 'grid', gap: '6px', fontSize: '13px', minWidth: 0 } },
+    react.createElement('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, label),
     control,
   )
 }
 
-// Inline checkbox: box and label on the same row.
-function checkboxField(
-  label: string,
-  checked: boolean,
-  onChange: React.ChangeEventHandler<HTMLInputElement>,
-  disabled = false,
-) {
-  return react.createElement(
-    'label',
-    {
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        fontSize: '13px',
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.55 : 1,
-      },
-    },
-    react.createElement('input', {
-      type: 'checkbox',
-      checked,
-      onChange,
-      disabled,
-      style: { cursor: disabled ? 'default' : 'pointer' },
-    }),
-    react.createElement('span', null, label),
-  )
+function checkboxField(label: string, checked: boolean, onChange: (value: boolean) => void, disabled = false) {
+  return react.createElement(Checkbox, { label, checked, onChange, disabled })
 }
 
 // Number input with a local draft, so typing "200" does not snap back
@@ -2314,7 +2309,7 @@ function NumberField({
   react.useEffect(() => {
     setDraft(String(value))
   }, [value])
-  return react.createElement('input', {
+  return react.createElement(Input, {
     type: 'number',
     min,
     max,
@@ -2372,7 +2367,7 @@ function ImportButton({ onImported }: { onImported: () => void }) {
     { style: { display: 'grid', gap: '8px' } },
     field(
       '宠物名 Pet name（可选，可中文）',
-      react.createElement('input', {
+      react.createElement(Input, {
         type: 'text',
         value: name,
         placeholder: '留空则用文件名',
@@ -2382,9 +2377,9 @@ function ImportButton({ onImported }: { onImported: () => void }) {
       }),
     ),
     react.createElement(
-      'button',
+      Button,
       {
-        type: 'button',
+        variant: 'outline',
         onClick: () => {
           if (inputRef.current) inputRef.current.click()
         },
@@ -2435,9 +2430,9 @@ function ResetControls({ reload }: { reload: () => void }) {
     confirmText?: string,
   ) =>
     react.createElement(
-      'button',
+      Button,
       {
-        type: 'button',
+        variant: 'outline',
         onClick: () => run(path, confirmText),
         disabled: busy !== '',
         style: {
@@ -2604,7 +2599,7 @@ function PetGallery({
     { style: { display: 'grid', gap: '10px' } },
     checkboxField('读取本机 Codex 桌宠（默认开启）', codexEnabled, (e) =>
       post('/api/codex-pet/set-config', {
-        codexPets: { enabled: e.target.checked },
+        codexPets: { enabled: e },
       }),
     ),
     react.createElement(
@@ -2785,7 +2780,7 @@ function SummaryControls({
     checkboxField(
       '启用定期总结 Enabled',
       routeConfigured && s.enabled === true,
-      (e) => post({ enabled: e.target.checked }),
+      (e) => post({ enabled: e }),
       !routeConfigured,
     ),
     !routeConfigured
@@ -2804,56 +2799,18 @@ function SummaryControls({
         onCommit: (n) => post({ intervalRequests: n }),
       }),
     ),
-    field(
-      '总结模型 Provider',
-      react.createElement(
-        'select',
-        {
-          value: selectedProvider,
-          disabled: !providers,
-          style: { padding: '6px 8px' },
-          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-            post({ provider: e.target.value, model: '' }),
-        },
-        react.createElement(
-          'option',
-          { value: '' },
-          providers ? '请选择 Provider' : '加载中…',
-        ),
-        providerOptions.map((pr) =>
-          react.createElement(
-            'option',
-            { key: pr.id, value: pr.id },
-            pr.name || pr.id,
-          ),
-        ),
-      ),
-    ),
-    field(
-      '总结模型 Model',
-      react.createElement(
-        'select',
-        {
-          value: selectedModel,
-          disabled: !selectedProvider || !providers,
-          style: { padding: '6px 8px' },
-          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-            post({ model: e.target.value }),
-        },
-        react.createElement(
-          'option',
-          { value: '' },
-          selectedProvider ? '请选择 Model' : '—',
-        ),
-        modelsOf(selectedProvider).map((m) =>
-          react.createElement(
-            'option',
-            { key: m.id, value: m.id },
-            m.name || m.id,
-          ),
-        ),
-      ),
-    ),
+    react.createElement(ChoiceField, {
+      label: '总结模型 Provider', value: selectedProvider, disabled: !providers,
+      items: [{ id: '', label: providers ? '请选择 Provider' : '加载中…' },
+        ...providerOptions.map(pr => ({ id: pr.id, label: pr.name || pr.id }))],
+      change: provider => post({ provider, model: '' }),
+    }),
+    react.createElement(ChoiceField, {
+      label: '总结模型 Model', value: selectedModel, disabled: !selectedProvider || !providers,
+      items: [{ id: '', label: selectedProvider ? '请选择 Model' : '—' },
+        ...modelsOf(selectedProvider).map(m => ({ id: m.id, label: m.name || m.id }))],
+      change: model => post({ model }),
+    }),
     field(
       '总结气泡停留秒数 Bubble seconds',
       react.createElement(NumberField, {
@@ -2918,12 +2875,14 @@ function SettingsSection() {
     'div',
     {
       style: {
-        padding: '16px',
         display: 'grid',
         gap: '14px',
-        maxWidth: '440px',
+        maxWidth: '720px',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        color: 'var(--dsw-alias-label-primary)',
       },
     },
+    react.createElement('h2', { style: { margin: '0 0 10px', fontSize: 16, lineHeight: '24px', fontWeight: 500 } }, '桌宠'),
     field(
       '宠物 Pet',
       react.createElement(PetGallery, {
@@ -2934,19 +2893,11 @@ function SettingsSection() {
         post,
       }),
     ),
-    field(
-      '位置 Pin',
-      react.createElement(
-        'select',
-        {
-          value: v.pin ?? 'bottom-right',
-          style: { padding: '6px 8px' },
-          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-            post('/api/codex-pet/set-config', { pin: e.target.value }),
-        },
-        PINS.map((p) => react.createElement('option', { key: p, value: p }, p)),
-      ),
-    ),
+    react.createElement(ChoiceField, {
+      label: '位置 Pin', value: v.pin ?? 'bottom-right',
+      items: PINS.map(id => ({ id, label: id })),
+      change: pin => post('/api/codex-pet/set-config', { pin }),
+    }),
     field(
       '大小 Size',
       react.createElement(NumberField, {
@@ -2957,19 +2908,19 @@ function SettingsSection() {
       }),
     ),
     checkboxField('显示 Visible', !!v.visible, (e) =>
-      post('/api/codex-pet/set-visible', { visible: e.target.checked }),
+      post('/api/codex-pet/set-visible', { visible: e }),
     ),
     checkboxField('显示模型工作 Model work', v.showModelWork !== false, (e) =>
-      post('/api/codex-pet/set-config', { showModelWork: e.target.checked }),
+      post('/api/codex-pet/set-config', { showModelWork: e }),
     ),
     checkboxField('右键隐藏 10 秒', v.rightClickHide === true, (e) =>
-      post('/api/codex-pet/set-config', { rightClickHide: e.target.checked }),
+      post('/api/codex-pet/set-config', { rightClickHide: e }),
     ),
     checkboxField(
       '鼠标视觉追踪 Eye tracking（仅 v2 图集）',
       v.mouseTracking !== false,
       (e) =>
-        post('/api/codex-pet/set-config', { mouseTracking: e.target.checked }),
+        post('/api/codex-pet/set-config', { mouseTracking: e }),
     ),
     react.createElement(
       'div',
@@ -2984,25 +2935,12 @@ function SettingsSection() {
         ? '仅 v2 图集支持鼠标追踪：开启后，宠物视线会跟随鼠标。'
         : '仅 v2 图集支持鼠标追踪，当前所选宠物不是 v2 图集，此设置不会生效。',
     ),
-    field(
-      '气泡颜色 Bubble color',
-      react.createElement(
-        'select',
-        {
-          value: v.bubbleTheme ?? 'gray',
-          style: { padding: '6px 8px' },
-          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-            post('/api/codex-pet/set-config', { bubbleTheme: e.target.value }),
-        },
-        react.createElement('option', { value: 'gray' }, '深灰'),
-        react.createElement('option', { value: 'black' }, '黑色'),
-        react.createElement('option', { value: 'white' }, '白色'),
-        react.createElement('option', { value: 'blue' }, '蓝色'),
-        react.createElement('option', { value: 'green' }, '墨绿'),
-        react.createElement('option', { value: 'pink' }, '浅粉'),
-        react.createElement('option', { value: 'orange' }, '橙色'),
-      ),
-    ),
+    react.createElement(ChoiceField, {
+      label: '气泡颜色 Bubble color', value: v.bubbleTheme ?? 'gray',
+      items: Object.entries({ gray: '深灰', black: '黑色', white: '白色', blue: '蓝色', green: '墨绿', pink: '浅粉', orange: '橙色' })
+        .map(([id, label]) => ({ id, label })),
+      change: bubbleTheme => post('/api/codex-pet/set-config', { bubbleTheme }),
+    }),
     field(
       '气泡透明度 Bubble opacity (%)',
       react.createElement(NumberField, {
@@ -3067,7 +3005,7 @@ function apply(ctx: ClientContext) {
       {
         name: 'settings.section',
         id: 'codex-pet',
-        order: 130,
+        order: 1080,
         label: '桌宠',
       },
       () => react.createElement(SettingsSection),
