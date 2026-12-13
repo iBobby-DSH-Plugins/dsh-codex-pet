@@ -1,7 +1,6 @@
 import type {
   Display,
   Summary,
-  Sound,
   Journal,
   PetView,
   RequestRecord,
@@ -736,20 +735,20 @@ function latestTurnErrored(snap: Snapshot | null | undefined) {
   )
 }
 
-function shouldPlayDone(
+function shouldWave(
   snap: Snapshot | null | undefined,
   state: {
     activeSessionId: string | null
     expectedSessionId: string | null
     activity: string
     now: number
-    muteUntil: number
+    suppressWaveUntil: number
   },
 ) {
   return (
     state.activeSessionId === state.expectedSessionId &&
     state.activity === 'idle' &&
-    state.now >= state.muteUntil &&
+    state.now >= state.suppressWaveUntil &&
     !latestTurnInterrupted(snap) &&
     !latestTurnErrored(snap)
   )
@@ -1374,13 +1373,9 @@ function PetOverlay({
     items: Journal[] | null
   }>({ sessionId: null, at: 0, items: null })
   const summaryRetryTimerRef = react.useRef(0)
-  const activeAudioRef = react.useRef(new Set<HTMLAudioElement>())
   // Request window per selected session; journal history is intentionally not reused.
   const trackerRef = react.useRef(baselineAutoTracker(null, []))
-  // Timestamp guard: right after the user presses Stop we play the
-  // interrupt line directly from the button; this window keeps the
-  // activity flip from also firing the done chime for the same abort.
-  const stopMuteUntilRef = react.useRef(0)
+  const suppressWaveUntilRef = react.useRef(0)
   const prevWorking = react.useRef(false)
   const activeSessionRef = react.useRef<string | null>(null)
   // Live eye-tracking switch (read by the pointermove handler below, so
@@ -1392,14 +1387,7 @@ function PetOverlay({
   const [state, setState] = react.useState<State | null>(null)
   const [summaryTick, setSummaryTick] = react.useState(0)
 
-  // Live mirrors of the polled persisted config, read by handlers that
-  // must not depend on React re-render timing.
-  const soundStateRef = react.useRef<Sound>({
-    enabled: true,
-    volume: 60,
-    tracks: {},
-  })
-  const pulseSeenRef = react.useRef({ error: 0, interrupt: 0 })
+  const lastErrorSeenRef = react.useRef(0)
   const summaryStateRef = react.useRef<Summary | null>(null)
 
   const snap = useConversationSnapshot(sessions, uiSessionSource)
@@ -1416,13 +1404,12 @@ function PetOverlay({
     : ''
   bubbleTextRef.current = bubbleText
 
-  // Reset run-local flags before the activity and pulse effects consume a
-  // newly selected session.
+  // Reset run-local flags before processing a newly selected session.
   react.useEffect(() => {
     const sid = snap ? (snap.sessionId ?? null) : null
     if (activeSessionRef.current !== null && activeSessionRef.current !== sid) {
       prevWorking.current = false
-      stopMuteUntilRef.current = 0
+      suppressWaveUntilRef.current = 0
       clearTimeout(doneTimerRef.current)
       clearTimeout(summaryHideTimerRef.current)
       clearTimeout(journalHideTimerRef.current)
@@ -1433,7 +1420,6 @@ function PetOverlay({
         summaryBubbleRef.current.classList.remove('visible')
       if (journalRef.current) journalRef.current.classList.remove('visible')
       journalCacheRef.current = { sessionId: null, at: 0, items: null }
-      stopActiveAudio()
     }
     activeSessionRef.current = sid
   }, [snap])
@@ -1443,7 +1429,6 @@ function PetOverlay({
       clearTimeout(summaryRetryTimerRef.current)
       clearTimeout(doneTimerRef.current)
       clearTimeout(hideTimerRef.current)
-      stopActiveAudio()
     },
     [],
   )
@@ -1486,12 +1471,6 @@ function PetOverlay({
   }, [])
 
   react.useEffect(() => {
-    const snd: Partial<Sound> = (state && state.sound) || {}
-    soundStateRef.current = {
-      enabled: snd.enabled !== false,
-      volume: typeof snd.volume === 'number' ? snd.volume : 60,
-      tracks: snd.tracks || {},
-    }
     summaryStateRef.current = (state && state.summary) || null
     if (summaryStateRef.current?.enabled !== true) {
       clearTimeout(journalHideTimerRef.current)
@@ -1499,40 +1478,13 @@ function PetOverlay({
       journalRef.current?.classList.remove('visible')
     }
 
-    // Scenario pulses: the host stamps lifecycle events; play each new
-    // stamp's voice line exactly once (2 s poll cadence is fine — the
-    // lines are reactions, not alarms). Final volume = master × track.
-    const pulses = state && state.pulses
-    if (pulses) {
-      const seen = pulseSeenRef.current
-      for (const kind of ['error', 'interrupt'] as const) {
-        const pulse = pulses[kind] || {}
-        const at = typeof pulse === 'number' ? pulse : pulse.at || 0
-        const owner = typeof pulse === 'object' ? pulse.sessionId : ''
-        if (at && at !== seen[kind]) {
-          seen[kind] = at
-          if (owner && owner !== activeSessionRef.current) continue
-          const track = soundStateRef.current.tracks[kind] || {}
-          const recent = at > Date.now() - 15000
-          // An error is not a successful completion even when its own
-          // voice line is disabled.
-          if (kind === 'error' && recent) {
-            stopMuteUntilRef.current = Date.now() + 8000
-            clearTimeout(doneTimerRef.current)
-          }
-          if (
-            soundStateRef.current.enabled &&
-            track.enabled !== false &&
-            recent
-          ) {
-            playTrack(
-              kind,
-              (soundStateRef.current.volume *
-                (typeof track.volume === 'number' ? track.volume : 100)) /
-                10000,
-            )
-          }
-        }
+    // A failed turn must not trigger a completion wave.
+    const error = state?.lastError
+    if (error && error.at !== lastErrorSeenRef.current) {
+      lastErrorSeenRef.current = error.at
+      if (error.sessionId === activeSessionRef.current && error.at > Date.now() - 15000) {
+        suppressWaveUntilRef.current = Date.now() + 8000
+        clearTimeout(doneTimerRef.current)
       }
     }
   }, [state, snap && snap.sessionId])
@@ -2006,69 +1958,6 @@ function PetOverlay({
     if (s) applyBubbleTheme(s, bubbleThemeNow, bubbleOpacityNow)
   }, [bubbleThemeNow, bubbleOpacityNow])
 
-  // Task-finished chime: browsers require a prior user gesture before
-  // audio, so a blocked first attempt is warned and dropped.
-  function playTrack(track: string, volume: number) {
-    try {
-      const audio = new Audio(
-        '/codex-pet-sound?track=' +
-          encodeURIComponent(track) +
-          '&t=' +
-          Date.now(),
-      )
-      const removeAudio = () => {
-        activeAudioRef.current.delete(audio)
-      }
-      audio.addEventListener('ended', removeAudio, { once: true })
-      audio.addEventListener('error', removeAudio, { once: true })
-      activeAudioRef.current.add(audio)
-      audio.volume =
-        typeof volume === 'number' ? Math.min(1, Math.max(0, volume)) : 0.6
-      const played = audio.play()
-      if (played && played.catch) {
-        played.catch((e) => {
-          removeAudio()
-          if (e && e.name === 'NotAllowedError')
-            console.warn(
-              '[dsh-codex-pet] ' +
-                track +
-                ' voice blocked by autoplay policy until first user gesture',
-            )
-        })
-      }
-    } catch (e) {
-      console.warn('[dsh-codex-pet] ' + track + ' audio unavailable:', e)
-    }
-  }
-
-  function stopActiveAudio() {
-    for (const audio of activeAudioRef.current) {
-      try {
-        audio.pause()
-        audio.currentTime = 0
-      } catch (e) {
-        /* best effort cleanup */
-      }
-    }
-    activeAudioRef.current.clear()
-  }
-
-  /** Play one scenario track at master × track volume, honoring switches. */
-  function playScenarioTrack(kind: string) {
-    const s = soundStateRef.current
-    if (!s || s.enabled === false) return
-    const t = (s.tracks && s.tracks[kind]) || {}
-    if (t.enabled === false) return
-    playTrack(
-      kind,
-      (s.volume * (typeof t.volume === 'number' ? t.volume : 100)) / 10000,
-    )
-  }
-
-  function playDoneSound() {
-    playScenarioTrack('done')
-  }
-
   // Show one periodic-summary bubble for bubbleSeconds, then fade it out.
   // It is revealed only once it has actually been placed next to the pet.
   function showSummaryBubble(text: string) {
@@ -2180,10 +2069,7 @@ function PetOverlay({
       })
   }, [snap, state, summaryTick])
 
-  // The Stop button is the one user-facing interrupt control: the
-  // composer's stop button and the send button's stop morph share the
-  // same aria-label ("停止生成" / "Stop generating"). Clicking it speaks
-  // the interrupt line right away — no snapshot timing involved.
+  // Suppress the wave immediately, even before the stop event reaches the snapshot.
   react.useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element | null
@@ -2194,9 +2080,8 @@ function PetOverlay({
             )
           : null
       if (!btn) return
-      stopMuteUntilRef.current = Date.now() + 8000
+      suppressWaveUntilRef.current = Date.now() + 8000
       clearTimeout(doneTimerRef.current)
-      playScenarioTrack('interrupt')
     }
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)
@@ -2219,28 +2104,16 @@ function PetOverlay({
       clearTimeout(doneTimerRef.current)
       pet.clearLook()
       pet.setAnimation('waiting')
-      // Keep prevWorking: a queued message (steering) continues the
-      // same run, so its eventual completion still gets the chime.
+      // A queued message continues the same run.
     } else {
       if (opts.wave !== false && prevWorking.current) {
+        pet.clearLook()
+        pet.setAnimation('idle')
         if (
-          latestTurnInterrupted(snap) ||
-          Date.now() < stopMuteUntilRef.current
+          !latestTurnInterrupted(snap) &&
+          !latestTurnErrored(snap) &&
+          Date.now() >= suppressWaveUntilRef.current
         ) {
-          // The user cut the turn short: acknowledge the interrupt
-          // instead of celebrating a finished task. (The line itself
-          // already played on the button press; this branch only
-          // suppresses the done chime and the wave.)
-          pet.clearLook()
-          pet.setAnimation('idle')
-        } else if (latestTurnErrored(snap)) {
-          // The turn died on an error: the error line plays through
-          // the agent/error pulse — never stack the done chime on it.
-          pet.clearLook()
-          pet.setAnimation('idle')
-        } else {
-          pet.clearLook()
-          pet.setAnimation('idle')
           const sessionId = activeSessionRef.current
           clearTimeout(doneTimerRef.current)
           // agent/error reaches the browser through the 2 s state poll.
@@ -2249,11 +2122,11 @@ function PetOverlay({
           doneTimerRef.current = setTimeout(() => {
             const current = snapshotRef.current
             if (
-              !shouldPlayDone(current, {
+              !shouldWave(current, {
                 activeSessionId: activeSessionRef.current,
                 expectedSessionId: sessionId,
                 activity: activityRef.current,
-                muteUntil: stopMuteUntilRef.current,
+                suppressWaveUntil: suppressWaveUntilRef.current,
                 now: Date.now(),
               })
             )
@@ -2262,7 +2135,6 @@ function PetOverlay({
             if (!currentPet) return
             currentPet.clearLook()
             currentPet.play('waving', { then: 'idle' })
-            playDoneSound()
           }, DONE_CONFIRM_DELAY_MS)
         }
       } else pet.setAnimation('idle')
@@ -2587,7 +2459,7 @@ function ResetControls({ reload }: { reload: () => void }) {
       '/api/codex-pet/reset-all',
       '还原全部设定（恢复所有默认设置）',
       '还原中…',
-      '将把所有设置恢复为默认值：位置、大小、显示、鼠标追踪、气泡、定期总结和提示音。宠物选择与已导入的宠物文件、自定义提示音会保留。继续吗？',
+      '将把位置、大小、显示、鼠标追踪、气泡和定期总结恢复为默认值。宠物选择与已导入的宠物文件会保留。继续吗？',
     ),
   )
 }
@@ -3006,398 +2878,6 @@ function SummaryControls({
   )
 }
 
-// Task-finished chime settings: toggle, volume, preview, custom upload.
-function SoundControls({
-  sound,
-  hasCustomSounds,
-  reload,
-}: {
-  sound: Sound
-  hasCustomSounds: Record<string, boolean>
-  reload: () => void
-}) {
-  const inputRef = react.useRef<HTMLInputElement | null>(null)
-  const uploadTrackRef = react.useRef('done')
-  const [busy, setBusy] = react.useState(false)
-  const [error, setError] = react.useState('')
-
-  const post = (patch: Record<string, unknown>) => {
-    setError('')
-    fetch('/api/codex-pet/set-config', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sound: patch }),
-    })
-      .then((r) => {
-        if (!r.ok) throw new Error('HTTP ' + r.status)
-        reload()
-      })
-      .catch((e) =>
-        setError('场景语音设置保存失败：' + ((e && e.message) || '网络错误')),
-      )
-  }
-  const previewTrack = (track: string) => {
-    setError('')
-    try {
-      const audio = new Audio(
-        '/codex-pet-sound?track=' + track + '&t=' + Date.now(),
-      )
-      const tv =
-        sound &&
-        sound.tracks &&
-        sound.tracks[track] &&
-        sound.tracks[track].volume
-      audio.volume = Math.max(
-        0,
-        Math.min(
-          1,
-          (((sound && sound.volume) ?? 60) *
-            (typeof tv === 'number' ? tv : 100)) /
-            10000,
-        ),
-      )
-      audio.play().catch((e) => {
-        if (e && e.name === 'NotAllowedError')
-          setError('浏览器自动播放策略拦截：先在页面上任意点击一次再试')
-        else
-          setError(track + ' 音加载失败（' + ((e && e.name) || '未知') + '）')
-      })
-    } catch {
-      setError('音频播放失败')
-    }
-  }
-  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files && e.target.files[0]
-    e.target.value = ''
-    if (!file) return
-    setBusy(true)
-    setError('')
-    fetch(
-      '/api/codex-pet/sound?track=' +
-        encodeURIComponent(uploadTrackRef.current || 'done'),
-      { method: 'POST', body: file },
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        if (d && d.ok === false) throw new Error(d.error || '上传失败')
-        reload()
-      })
-      .catch((e2) =>
-        setError(e2 && e2.message ? String(e2.message) : '上传失败'),
-      )
-      .finally(() => setBusy(false))
-  }
-  // Unified "Scenario Voices" panel: global controls (master switch and
-  // volume) above a data-driven
-  // scenario list — each row: [checkbox + label | volume slider | upload /
-  // built-in ghosts | ▶ 试听]. Future scenarios are one more SCENARIOS entry.
-  const masterOn = !((sound && sound.enabled) === false)
-  const tracksCfg = (sound && sound.tracks) || {}
-  const customMap = hasCustomSounds || {}
-  const volume = sound && typeof sound.volume === 'number' ? sound.volume : 60
-  const dimmed: React.CSSProperties = {
-    opacity: masterOn ? 1 : 0.4,
-    pointerEvents: masterOn ? 'auto' : 'none',
-    transition: 'opacity 0.25s ease',
-  }
-  const ghostButton: React.CSSProperties = {
-    background: 'transparent',
-    border: '1px solid rgba(255,255,255,0.14)',
-    color: '#c9ccd4',
-    padding: '3px 10px',
-    borderRadius: '6px',
-    fontSize: '12px',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  }
-  const previewButton = Object.assign({}, ghostButton, {
-    color: '#9ec1ff',
-    borderColor: 'rgba(158,193,255,0.35)',
-  })
-  const trackCfg = (id: string): Partial<Sound['tracks'][string]> =>
-    tracksCfg[id] || {}
-  const trackVolume = (id: string) => {
-    const v = trackCfg(id).volume
-    return typeof v === 'number' ? v : 100
-  }
-  const SCENARIOS = [
-    { id: 'done', label: '任务完成时' },
-    { id: 'error', label: '遇到错误时' },
-    { id: 'interrupt', label: '被中断时' },
-  ]
-  // One card per scenario, two lines so nothing ever squeezes or wraps:
-  //   line 1 — switch + name + preview
-  //   line 2 — volume slider + custom/built-in audio actions
-  const scenarioRow = (sc: { id: string; label: string }) =>
-    react.createElement(
-      'div',
-      {
-        key: sc.id,
-        style: {
-          display: 'grid',
-          gap: '7px',
-          padding: '9px 11px',
-          borderRadius: '8px',
-          background: 'rgba(255,255,255,0.025)',
-        },
-      },
-      react.createElement(
-        'div',
-        { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        react.createElement('input', {
-          type: 'checkbox',
-          checked: trackCfg(sc.id).enabled !== false,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-            post({
-              tracks: Object.assign({}, tracksCfg, {
-                [sc.id]: Object.assign({}, trackCfg(sc.id), {
-                  enabled: e.target.checked,
-                }),
-              }),
-            }),
-        }),
-        react.createElement(
-          'span',
-          {
-            style: { fontSize: '13px', color: '#e2e2e2', whiteSpace: 'nowrap' },
-          },
-          sc.label,
-        ),
-        react.createElement('span', { style: { flex: 1 } }),
-        react.createElement(
-          'button',
-          {
-            type: 'button',
-            onClick: () => previewTrack(sc.id),
-            style: previewButton,
-            title: '试听这条场景语音',
-          },
-          '▶ 试听',
-        ),
-      ),
-      react.createElement(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            paddingLeft: '24px',
-          },
-        },
-        react.createElement(
-          'span',
-          {
-            style: { fontSize: '11px', color: '#8b8b8b', whiteSpace: 'nowrap' },
-          },
-          '音量',
-        ),
-        react.createElement('input', {
-          type: 'range',
-          min: 0,
-          max: 100,
-          step: 10,
-          value: trackVolume(sc.id),
-          title: '这条场景的相对音量（最终音量 = 总音量 × 此处）',
-          style: {
-            flex: 1,
-            minWidth: 0,
-            maxWidth: '170px',
-            accentColor: '#9ec1ff',
-          },
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-            post({
-              tracks: Object.assign({}, tracksCfg, {
-                [sc.id]: Object.assign({}, trackCfg(sc.id), {
-                  volume: Number(e.target.value),
-                }),
-              }),
-            }),
-        }),
-        react.createElement(
-          'span',
-          {
-            style: {
-              fontSize: '11px',
-              color: '#9aa0a6',
-              minWidth: '34px',
-              textAlign: 'right',
-              whiteSpace: 'nowrap',
-            },
-          },
-          trackVolume(sc.id) + '%',
-        ),
-        react.createElement(
-          'button',
-          {
-            type: 'button',
-            onClick: () => {
-              uploadTrackRef.current = sc.id
-              if (inputRef.current) inputRef.current.click()
-            },
-            disabled: busy,
-            style: Object.assign({}, ghostButton, { marginLeft: 'auto' }),
-            title:
-              '上传这条场景的自定义音频（wav / mp3 / ogg / m4a / flac / webm）',
-          },
-          busy && uploadTrackRef.current === sc.id ? '上传中…' : '自定义音频',
-        ),
-        customMap[sc.id]
-          ? react.createElement(
-              'button',
-              {
-                type: 'button',
-                onClick: () => {
-                  setError('')
-                  fetch('/api/codex-pet/reset-sound?track=' + sc.id, {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: '{}',
-                  })
-                    .then((r) => {
-                      if (!r.ok) throw new Error('HTTP ' + r.status)
-                      reload()
-                    })
-                    .catch((e) =>
-                      setError(
-                        '恢复内置音频失败：' + ((e && e.message) || '网络错误'),
-                      ),
-                    )
-                },
-                style: ghostButton,
-                title: '移除自定义音频，回到内置',
-              },
-              '内置',
-            )
-          : null,
-      ),
-    )
-  return react.createElement(
-    'div',
-    { style: { display: 'grid', gap: '10px' } },
-    // Global controls: everything every scenario shares.
-    react.createElement(
-      'div',
-      { style: { display: 'grid', gap: '10px' } },
-      react.createElement(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          },
-        },
-        react.createElement(
-          'span',
-          { style: { fontSize: '13px', color: '#e2e2e2' } },
-          '启用场景语音',
-        ),
-        react.createElement(
-          'label',
-          {
-            style: {
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-            },
-          },
-          react.createElement('input', {
-            type: 'checkbox',
-            checked: masterOn,
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-              post({ enabled: e.target.checked }),
-          }),
-          react.createElement(
-            'span',
-            { style: { fontSize: '12px', color: '#9aa0a6' } },
-            masterOn ? '开' : '关',
-          ),
-        ),
-      ),
-      react.createElement(
-        'div',
-        { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        react.createElement(
-          'span',
-          {
-            style: { fontSize: '11px', color: '#8b8b8b', whiteSpace: 'nowrap' },
-          },
-          '音量',
-        ),
-        react.createElement('input', {
-          type: 'range',
-          min: 0,
-          max: 100,
-          step: 5,
-          value: volume,
-          title: '总音量（最终音量 = 总音量 × 场景音量）',
-          style: {
-            flex: 1,
-            minWidth: 0,
-            maxWidth: '220px',
-            accentColor: '#9ec1ff',
-          },
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-            post({ volume: Number(e.target.value) }),
-        }),
-        react.createElement(
-          'span',
-          {
-            style: {
-              fontSize: '12px',
-              color: '#9aa0a6',
-              minWidth: '34px',
-              textAlign: 'right',
-              whiteSpace: 'nowrap',
-            },
-          },
-          volume + '%',
-        ),
-      ),
-    ),
-    customMap.done
-      ? react.createElement(
-          'div',
-          { style: { color: '#d08c3a', fontSize: '12px' } },
-          '任务完成音当前使用自定义音频 — 点该行『内置』可回到内置语音轮换。',
-        )
-      : null,
-    // Scenario list: one row per trigger; add future scenarios to SCENARIOS.
-    react.createElement(
-      'div',
-      { style: Object.assign({ display: 'grid', gap: '8px' }, dimmed) },
-      react.createElement(
-        'div',
-        {
-          style: {
-            fontSize: '11px',
-            color: '#8b8b8b',
-            letterSpacing: '0.04em',
-          },
-        },
-        '触发场景 TRIGGER EVENTS',
-      ),
-      SCENARIOS.map(scenarioRow),
-    ),
-    react.createElement('input', {
-      ref: inputRef,
-      type: 'file',
-      accept: '.wav,.mp3,.ogg,.m4a,.flac,.webm',
-      style: { display: 'none' },
-      onChange: onFile,
-    }),
-    error
-      ? react.createElement(
-          'div',
-          { style: { color: '#e5484d', fontSize: '12px' } },
-          error,
-        )
-      : null,
-  )
-}
-
 function SettingsSection() {
   const [state, setState] = react.useState<State | null>(null)
 
@@ -3543,13 +3023,6 @@ function SettingsSection() {
       summary: state.summary,
       reload: load,
     }),
-
-    sectionTitle('完成提示音 Done Chime'),
-    react.createElement(SoundControls, {
-      sound: state.sound,
-      hasCustomSounds: state.hasCustomSounds || {},
-      reload: load,
-    }),
   )
 }
 
@@ -3608,7 +3081,6 @@ export { deriveActivity as deriveActivity }
 // Render-smoke hook: lets the node test suite mount the settings UI
 // without a browser. The host reads only apply/inject.
 export const __internals = {
-  SoundControls,
   SummaryControls,
   SettingsSection,
   ResetControls,
@@ -3617,7 +3089,7 @@ export const __internals = {
   groupPets,
   latestTurnInterrupted,
   latestTurnErrored,
-  shouldPlayDone,
+  shouldWave,
   completedTurnsOf,
   completedModelRequestsOf,
   mergeConversationSnapshot,

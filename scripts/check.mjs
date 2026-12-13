@@ -48,6 +48,7 @@ try {
    mkdirSync(unpacked)
    run('tar', ['-xzf', join(scratch, report.filename), '-C', unpacked, '--strip-components=1'], root)
    const packedFiles = files(unpacked)
+   assert.ok(!packedFiles.some(file => file.startsWith('assets/sounds/')), 'obsolete audio assets in runtime package')
    for (const file of expected) assert.ok(packedFiles.includes('lib/' + file), `not packed: lib/${file}`)
    for (const declared of pkg.files ?? []) {
      if (declared.includes('*')) continue

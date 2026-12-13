@@ -2,7 +2,7 @@
 
 [中文](README.md) · English
 
-Codex spritesheet pets for DSH Web UI and Desktop, with dragging, activity poses, progress bubbles, pet import, and local Codex pet discovery. Periodic model summaries and completion/error/interruption sounds are optional.
+Codex spritesheet pets for DSH Web UI and Desktop, with dragging, activity poses, progress bubbles, pet import, and local Codex pet discovery. Periodic model summaries are optional.
 
 This repository forks [Signalight/codex-to-dsh-pet](https://github.com/Signalight/codex-to-dsh-pet). The instructions below install this fork. The runtime lives in `packages/dsh-codex-pet`; the root also contains an optional per-pet exporter.
 
@@ -30,7 +30,7 @@ Restart the DSH Host and refresh the page, then select or import a pet in Settin
 - **Model work** controls the thinking placeholder, streamed text, and running-tool bubble together.
 - Codex pets are read from `~/.codex/pets` by default; override with `CODEX_HOME` or disable the source in settings.
 - Periodic summaries are off by default. Enabling them sends bounded conversation excerpts to the selected model and incurs model usage.
-- Reset position repairs placement; reset all settings preserves the selected pet, imported files, and custom audio.
+- Reset position repairs placement; reset all settings preserves the selected pet and imported files.
 
 ## Documentation
 
@@ -39,4 +39,4 @@ Restart the DSH Host and refresh the page, then select or import a pet in Settin
 - [Development rules](AGENTS.md) · [History](docs/CHANGELOG.md)
 - [Asset copyright and licensing](LEGAL.md) · [MIT code license](LICENSE)
 
-The bundled example character atlas uses CC BY-NC 4.0; sound assets and code use MIT. Obtain the necessary rights for imported assets. See LEGAL.
+The bundled example character atlas uses CC BY-NC 4.0; the code uses MIT. Obtain the necessary rights for imported assets. See LEGAL.

@@ -39,7 +39,7 @@ export function apply(ctx: Context, config: Partial<PetOptions> = {}) {
     ? null
     : (codexPets: boolean) => loadPetRegistry({ packageRoot, codexPets })
   const registry = config.registry ?? loadPets!(true)
-  const service = new PetService({ ...config, registry, loadPets, packageRoot })
+  const service = new PetService({ ...config, registry, loadPets })
   // Optional services are resolved through Cordis rather than a fiber property.
   const getLlm = () => config.llm ?? ctx.get('llm') ?? null
   const routes = makeCodexPetRoutes({ service, getLlm })
@@ -53,18 +53,15 @@ export function apply(ctx: Context, config: Partial<PetOptions> = {}) {
     }
   }, 'codex-pet: routes')
 
-  // Scenario voice lines: pulse on step/turn errors. User interrupts are NOT
-  // visible here — the agent loop never dispatches agent/turn-stopping on an
-  // abort (it throws into the catch before the dispatch), so the browser half
-  // detects them from the conversation snapshot instead.
+  // A late provider error can arrive after the UI has already gone idle.
   ctx.effect(() => {
     const offError = ctx.on('agent/error', ({ agent }) =>
-      service.pulse('error', agent.id),
+      service.recordError(agent.id),
     )
     return () => {
       offError?.()
     }
-  }, 'codex-pet: scenario-events')
+  }, 'codex-pet: completion wave guard')
 }
 
 export {
@@ -79,12 +76,10 @@ export {
 export {
   PetService,
   persistPath,
-  userSoundsDir,
   SUMMARY_TIMEOUT_MS,
 } from './service.js'
 export {
   makeCodexPetRoutes,
   PET_API_PREFIX,
   PET_ASSET_PREFIX,
-  SOUND_ROUTE,
 } from './routes.js'

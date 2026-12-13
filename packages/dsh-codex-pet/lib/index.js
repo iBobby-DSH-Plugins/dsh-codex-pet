@@ -1,6 +1,6 @@
 import { PET_SOURCES, codexHome, codexPetsDir, loadPetRegistry, loadPetRegistry as loadPetRegistry$1, petEntryView, petPackageRoot, petPackageRoot as petPackageRoot$1, userPetsDir } from "./registry.js";
-import { PetService, PetService as PetService$1, SUMMARY_TIMEOUT_MS, persistPath, userSoundsDir } from "./service.js";
-import { PET_API_PREFIX, PET_ASSET_PREFIX, SOUND_ROUTE, makeCodexPetRoutes, makeCodexPetRoutes as makeCodexPetRoutes$1 } from "./routes.js";
+import { PetService, PetService as PetService$1, SUMMARY_TIMEOUT_MS, persistPath } from "./service.js";
+import { PET_API_PREFIX, PET_ASSET_PREFIX, makeCodexPetRoutes, makeCodexPetRoutes as makeCodexPetRoutes$1 } from "./routes.js";
 // packages/dsh-codex-pet/src/index.ts
 /**
 * dsh-codex-pet host half — builds the Codex atlas pet registry once at
@@ -30,8 +30,7 @@ function apply(ctx, config = {}) {
 	const service = new PetService$1({
 		...config,
 		registry,
-		loadPets,
-		packageRoot
+		loadPets
 	});
 	const getLlm = () => config.llm ?? ctx.get("llm") ?? null;
 	const routes = makeCodexPetRoutes$1({
@@ -45,12 +44,12 @@ function apply(ctx, config = {}) {
 		};
 	}, "codex-pet: routes");
 	ctx.effect(() => {
-		const offError = ctx.on("agent/error", ({ agent }) => service.pulse("error", agent.id));
+		const offError = ctx.on("agent/error", ({ agent }) => service.recordError(agent.id));
 		return () => {
 			offError?.();
 		};
-	}, "codex-pet: scenario-events");
+	}, "codex-pet: completion wave guard");
 }
-export { PET_API_PREFIX, PET_ASSET_PREFIX, PET_SOURCES, PetService, SOUND_ROUTE, SUMMARY_TIMEOUT_MS, apply, codexHome, codexPetsDir, inject, loadPetRegistry, makeCodexPetRoutes, name, persistPath, petEntryView, petPackageRoot, userPetsDir, userSoundsDir };
+export { PET_API_PREFIX, PET_ASSET_PREFIX, PET_SOURCES, PetService, SUMMARY_TIMEOUT_MS, apply, codexHome, codexPetsDir, inject, loadPetRegistry, makeCodexPetRoutes, name, persistPath, petEntryView, petPackageRoot, userPetsDir };
 
 //# sourceMappingURL=index.js.map

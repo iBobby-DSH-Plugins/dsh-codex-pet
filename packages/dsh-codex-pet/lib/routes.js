@@ -15,20 +15,13 @@ import { readFile } from "node:fs/promises";
 const PET_API_PREFIX = "/api/codex-pet";
 const PET_ASSET_PREFIX = "/codex-pet";
 const MANIFEST_FILE = "pet.json";
-const SOUND_ROUTE = "/codex-pet-sound";
 const MIME_BY_EXT = {
 	".webp": "image/webp",
 	".png": "image/png",
 	".gif": "image/gif",
 	".jpg": "image/jpeg",
 	".jpeg": "image/jpeg",
-	".json": "application/json",
-	".wav": "audio/wav",
-	".mp3": "audio/mpeg",
-	".ogg": "audio/ogg",
-	".m4a": "audio/mp4",
-	".flac": "audio/flac",
-	".webm": "audio/webm"
+	".json": "application/json"
 };
 function mimeFor(file) {
 	const dot = file.lastIndexOf(".");
@@ -263,104 +256,6 @@ function importRoute(service) {
 		}
 	};
 }
-/**
-* Stream the effective task-finished chime (user override first, then the
-* built-in asset). Never cache private audio across principals.
-*/
-function soundRoute(service) {
-	return {
-		kind: "exact",
-		path: SOUND_ROUTE,
-		handler: (req, res) => {
-			if (!requireMethod(req, res, "GET")) return;
-			const track = trackParam(req);
-			if (track === null) {
-				json(res, 400, {
-					ok: false,
-					error: "unknown-track"
-				});
-				return;
-			}
-			const file = service.trackFile(track);
-			if (file === null) {
-				json(res, 404, {
-					ok: false,
-					error: "no-sound-file"
-				});
-				return;
-			}
-			readFile(file).then((body) => {
-				res.writeHead(200, {
-					"content-type": mimeFor(file),
-					"content-length": String(body.byteLength),
-					"cache-control": "private, no-store"
-				});
-				res.end(body);
-			}, () => json(res, 404, {
-				ok: false,
-				error: "sound-file-unreadable"
-			}));
-		}
-	};
-}
-/** Read the ?track= query param; an absent value keeps the legacy done default. */
-function trackParam(req) {
-	try {
-		const value = new URL(req.url ?? "/", "http://codex-pet.local").searchParams.get("track");
-		if (value === null) return "done";
-		return [
-			"done",
-			"error",
-			"interrupt"
-		].includes(value) ? value : null;
-	} catch {
-		return null;
-	}
-}
-/** Upload one user chime (raw audio body) as the override. */
-function uploadSoundRoute(service) {
-	return {
-		kind: "exact",
-		path: "/api/codex-pet/sound",
-		handler: (req, res) => {
-			if (!requireMethod(req, res, "POST")) return;
-			const track = trackParam(req);
-			if (track === null) {
-				json(res, 400, {
-					ok: false,
-					error: "unknown-track"
-				});
-				return;
-			}
-			readRawBody(req, 8388608).then((buffer) => service.saveSound(buffer, track)).then((state) => json(res, 200, state), (error) => json(res, 400, {
-				ok: false,
-				error: error instanceof Error ? error.message : String(error)
-			}));
-		}
-	};
-}
-/** Drop the user chime; the built-in default takes over again. */
-function resetSoundRoute(service) {
-	return {
-		kind: "exact",
-		path: "/api/codex-pet/reset-sound",
-		handler: (req, res) => {
-			if (!requireMethod(req, res, "POST")) return;
-			const track = trackParam(req);
-			if (track === null) {
-				json(res, 400, {
-					ok: false,
-					error: "unknown-track"
-				});
-				return;
-			}
-			Promise.resolve().then(() => service.resetSound(track)).then((state) => json(res, 200, state), (error) => json(res, 400, {
-				ok: false,
-				error: error instanceof Error ? error.message : String(error)
-			}));
-		}
-	};
-}
 /** Guard for the lazily-resolved llm service (absent in stripped profiles). */
 function requireLlm(getLlm) {
 	const llm = getLlm();
@@ -448,9 +343,6 @@ function makeCodexPetRoutes({ service, getLlm }) {
 		postRoute("/api/codex-pet/reset-position", () => service.resetPosition()),
 		postRoute("/api/codex-pet/reset-all", () => service.resetAll()),
 		importRoute(service),
-		soundRoute(service),
-		uploadSoundRoute(service),
-		resetSoundRoute(service),
 		{
 			kind: "prefix",
 			path: PET_ASSET_PREFIX,
@@ -476,6 +368,6 @@ function makeCodexPetRoutes({ service, getLlm }) {
 		}
 	}));
 }
-export { PET_API_PREFIX, PET_ASSET_PREFIX, SOUND_ROUTE, makeCodexPetRoutes };
+export { PET_API_PREFIX, PET_ASSET_PREFIX, makeCodexPetRoutes };
 
 //# sourceMappingURL=routes.js.map

@@ -1,6 +1,5 @@
 /**
- * Unit tests for summary/sound config persistence,
- * the chime file lifecycle, and the LLM summarize call framing. Everything
+ * Unit tests for summary persistence and the LLM summarize call. Everything
  * runs against a temp DSH_HOME so the real '~/.dsh' is never touched.
  * @module dsh-codex-pet/test/service
  */
@@ -8,11 +7,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { appendFileSync, mkdtempSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PetService } from '../lib/service.js'
-import { makeCodexPetRoutes, SOUND_ROUTE } from '../lib/routes.js'
+import { makeCodexPetRoutes } from '../lib/routes.js'
 import { inject } from '../lib/index.js'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
@@ -80,14 +79,14 @@ function validPayload() {
   }
 }
 
-test('fresh state exposes summary/sound defaults and no custom tracks', () => {
+test('fresh state exposes summary defaults without audio settings', () => {
   const service = makeService()
   const st = service.state()
   assert.equal(st.summary.enabled, false)
   assert.equal(st.summary.intervalRequests, 5)
   assert.equal(st.summary.provider, '')
-  assert.equal(st.sound.volume, 60)
-  assert.deepEqual(st.hasCustomSounds, { done: false, error: false, interrupt: false })
+  assert.equal('sound' in st, false)
+  assert.equal('hasCustomSounds' in st, false)
 })
 
 test('load preserves an explicitly enabled persisted summary with a complete route', () => {
@@ -135,11 +134,21 @@ test('load migrates the former turn interval to request cadence', () => {
   assert.equal('intervalTurns' in service.state().summary, false)
 })
 
-test('setConfig preserves untouched scenario tracks', () => {
-  const service = makeService()
-  service.setConfig({ sound: { tracks: { error: { enabled: false, volume: 70 } } } })
-  service.setConfig({ sound: { tracks: { done: { enabled: false, volume: 40 } } } })
-  assert.deepEqual(service.state().sound.tracks.error, { enabled: false, volume: 70 })
+test('old audio settings have no effect and imported files are left alone', () => {
+  const home = mkdtempSync(join(tmpdir(), 'codex-pet-test-'))
+  const file = join(home, 'codex-pet.json')
+  const dir = join(home, 'pets', 'sounds')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'done.wav'), 'user-owned')
+  writeFileSync(file, JSON.stringify({ sound: { enabled: true }, display: { size: 170 } }))
+  const service = new PetService({ registry: makeRegistry(), env: { DSH_HOME: home } })
+  assert.equal(service.state().display.size, 170)
+  assert.equal('sound' in service.state(), false)
+  service.setConfig({ sound: { enabled: true }, size: 180 })
+  assert.equal(service.state().display.size, 180)
+  assert.equal('sound' in JSON.parse(readFileSync(file, 'utf8')), false)
+  service.resetAll()
+  assert.equal(readFileSync(join(dir, 'done.wav'), 'utf8'), 'user-owned')
 })
 
 test('resetPosition drops a dragged spot and bumps the layout revision', () => {
@@ -181,7 +190,6 @@ test('resetAll restores every default but keeps the chosen pet', () => {
   service.setConfig({
     size: 260, pin: 'top-left', left: 40, top: 40, bubbleOpacity: 10, mouseTracking: false,
     summary: { enabled: false, intervalRequests: 9, maxChars: 999 },
-    sound: { volume: 5, enabled: false, tracks: { done: { enabled: false, volume: 1 } } },
   })
   assert.equal(service.state().display.pin, 'top-left')
 
@@ -195,79 +203,22 @@ test('resetAll restores every default but keeps the chosen pet', () => {
   assert.equal(state.display.mouseTracking, true)
   assert.equal(state.summary.intervalRequests, 5)
   assert.equal(state.summary.maxChars, 220)
-  assert.equal(state.sound.volume, 60)
-  assert.equal(state.sound.enabled, true)
-  assert.deepEqual(state.sound.tracks.done, { enabled: true, volume: 100 })
   assert.equal(state.pet.id, 'nastya')
   assert.equal(state.display.layoutRev, 1)
 })
 
-test('resetAll keeps the custom prompt tone and the imported pet files on disk', () => {
+test('completion wave suppression retains the failed session identity', () => {
   const service = makeService()
-  const wavHeader = Buffer.alloc(44)
-  wavHeader.write('RIFF', 0, 'ascii')
-  wavHeader.write('WAVE', 8, 'ascii')
-  service.saveSound(wavHeader)
-  assert.equal(service.state().hasCustomSounds.done, true)
-
-  service.resetAll()
-  assert.equal(service.state().hasCustomSounds.done, true)
-  assert.ok(existsSync(service.customSoundFile()))
+  assert.equal(service.state().lastError, null)
+  service.recordError('session-a')
+  const error = service.state().lastError
+  assert.equal(error.sessionId, 'session-a')
+  assert.ok(error.at > 0)
 })
 
-
-test('sound upload stores an override, replaces other variants, reset removes', () => {
-  const service = makeService()
-  const wavHeader = Buffer.alloc(44)
-  wavHeader.write('RIFF', 0, 'ascii')
-  wavHeader.write('WAVE', 8, 'ascii')
-  const mp3Frame = Buffer.from([0xff, 0xfb, 0x90, 0x00])
-
-  service.saveSound(wavHeader)
-  assert.equal(service.state().hasCustomSounds.done, true)
-  assert.ok(service.customSoundFile().endsWith('done.wav'))
-
-  service.saveSound(mp3Frame)
-  assert.deepEqual(readdirSync(service.soundsDir), ['done.mp3'])
-
-  service.resetSound()
-  assert.equal(service.state().hasCustomSounds.done, false)
-  assert.ok(!existsSync(service.soundsDir) || readdirSync(service.soundsDir).length === 0)
-})
-
-test('saveSound rejects non-audio bytes with a clear error', () => {
-  const service = makeService()
-  assert.throws(() => service.saveSound(Buffer.from('plain text')), /unsupported-audio/)
-})
-
-test('saveSound accepts a WebM EBML header', () => {
-  const service = makeService()
-  service.saveSound(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), 'error')
-  assert.ok(service.customSoundFile('error').endsWith('error.webm'))
-})
-
-test('scenario pulses retain their owning session', () => {
-  const service = makeService()
-  service.pulse('error', 'session-a')
-  const pulse = service.state().pulses.error
-  assert.equal(pulse.sessionId, 'session-a')
-  assert.ok(pulse.at > 0)
-})
-
-test('sound route rejects an unknown track instead of serving done', () => {
-  let requestedTrack = null
-  const service = { trackFile: (track) => { requestedTrack = track; return null } }
-  const route = makeCodexPetRoutes({ service, getLlm: () => null }).find((item) => item.path === SOUND_ROUTE)
-  const response = {
-    status: null,
-    body: '',
-    writeHead(status) { this.status = status },
-    end(body) { this.body = String(body) },
-  }
-  route.handler({ method: 'GET', url: SOUND_ROUTE + '?track=typo' }, response, owner)
-  assert.equal(response.status, 400)
-  assert.match(response.body, /unknown-track/)
-  assert.equal(requestedTrack, null)
+test('pet routes do not expose upload, reset or streaming of audio', () => {
+  const routes = makeCodexPetRoutes({ service: makeService(), getLlm: () => null })
+  for (const route of routes) assert.doesNotMatch(route.path, /sound/)
 })
 
 test('journal route requires a session instead of aggregating sessions', () => {

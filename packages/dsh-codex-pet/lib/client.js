@@ -573,8 +573,8 @@ window.__ModuleLoader__.load({
 			const latest = turns[turns.length - 1];
 			return snap.nodes.some((n) => n && n.kind === "turn-error" && n.turn === latest);
 		}
-		function shouldPlayDone(snap, state) {
-			return state.activeSessionId === state.expectedSessionId && state.activity === "idle" && state.now >= state.muteUntil && !latestTurnInterrupted(snap) && !latestTurnErrored(snap);
+		function shouldWave(snap, state) {
+			return state.activeSessionId === state.expectedSessionId && state.activity === "idle" && state.now >= state.suppressWaveUntil && !latestTurnInterrupted(snap) && !latestTurnErrored(snap);
 		}
 		/**
 		* Mark failed flags onto the matching tool actions of each request record by
@@ -973,9 +973,8 @@ window.__ModuleLoader__.load({
 				items: null
 			});
 			const summaryRetryTimerRef = react.useRef(0);
-			const activeAudioRef = react.useRef(/* @__PURE__ */ new Set());
 			const trackerRef = react.useRef(baselineAutoTracker(null, []));
-			const stopMuteUntilRef = react.useRef(0);
+			const suppressWaveUntilRef = react.useRef(0);
 			const prevWorking = react.useRef(false);
 			const activeSessionRef = react.useRef(null);
 			const mouseTrackRef = react.useRef(true);
@@ -984,15 +983,7 @@ window.__ModuleLoader__.load({
 			const hideTimerRef = react.useRef(0);
 			const [state, setState] = react.useState(null);
 			const [summaryTick, setSummaryTick] = react.useState(0);
-			const soundStateRef = react.useRef({
-				enabled: true,
-				volume: 60,
-				tracks: {}
-			});
-			const pulseSeenRef = react.useRef({
-				error: 0,
-				interrupt: 0
-			});
+			const lastErrorSeenRef = react.useRef(0);
 			const summaryStateRef = react.useRef(null);
 			const snap = useConversationSnapshot(sessions, uiSessionSource);
 			const snapshotRef = react.useRef(snap);
@@ -1009,7 +1000,7 @@ window.__ModuleLoader__.load({
 				const sid = snap ? snap.sessionId ?? null : null;
 				if (activeSessionRef.current !== null && activeSessionRef.current !== sid) {
 					prevWorking.current = false;
-					stopMuteUntilRef.current = 0;
+					suppressWaveUntilRef.current = 0;
 					clearTimeout(doneTimerRef.current);
 					clearTimeout(summaryHideTimerRef.current);
 					clearTimeout(journalHideTimerRef.current);
@@ -1023,7 +1014,6 @@ window.__ModuleLoader__.load({
 						at: 0,
 						items: null
 					};
-					stopActiveAudio();
 				}
 				activeSessionRef.current = sid;
 			}, [snap]);
@@ -1031,7 +1021,6 @@ window.__ModuleLoader__.load({
 				clearTimeout(summaryRetryTimerRef.current);
 				clearTimeout(doneTimerRef.current);
 				clearTimeout(hideTimerRef.current);
-				stopActiveAudio();
 			}, []);
 			react.useEffect(() => {
 				if (rightClickHideNow || !hiddenUntilRef.current) return;
@@ -1062,36 +1051,18 @@ window.__ModuleLoader__.load({
 				};
 			}, []);
 			react.useEffect(() => {
-				const snd = state && state.sound || {};
-				soundStateRef.current = {
-					enabled: snd.enabled !== false,
-					volume: typeof snd.volume === "number" ? snd.volume : 60,
-					tracks: snd.tracks || {}
-				};
 				summaryStateRef.current = state && state.summary || null;
 				if (summaryStateRef.current?.enabled !== true) {
 					clearTimeout(journalHideTimerRef.current);
 					clearTimeout(journalRevealTimerRef.current);
 					journalRef.current?.classList.remove("visible");
 				}
-				const pulses = state && state.pulses;
-				if (pulses) {
-					const seen = pulseSeenRef.current;
-					for (const kind of ["error", "interrupt"]) {
-						const pulse = pulses[kind] || {};
-						const at = typeof pulse === "number" ? pulse : pulse.at || 0;
-						const owner = typeof pulse === "object" ? pulse.sessionId : "";
-						if (at && at !== seen[kind]) {
-							seen[kind] = at;
-							if (owner && owner !== activeSessionRef.current) continue;
-							const track = soundStateRef.current.tracks[kind] || {};
-							const recent = at > Date.now() - 15e3;
-							if (kind === "error" && recent) {
-								stopMuteUntilRef.current = Date.now() + 8e3;
-								clearTimeout(doneTimerRef.current);
-							}
-							if (soundStateRef.current.enabled && track.enabled !== false && recent) playTrack(kind, soundStateRef.current.volume * (typeof track.volume === "number" ? track.volume : 100) / 1e4);
-						}
+				const error = state?.lastError;
+				if (error && error.at !== lastErrorSeenRef.current) {
+					lastErrorSeenRef.current = error.at;
+					if (error.sessionId === activeSessionRef.current && error.at > Date.now() - 15e3) {
+						suppressWaveUntilRef.current = Date.now() + 8e3;
+						clearTimeout(doneTimerRef.current);
 					}
 				}
 			}, [state, snap && snap.sessionId]);
@@ -1455,43 +1426,6 @@ window.__ModuleLoader__.load({
 				if (b) applyBubbleTheme(b, bubbleThemeNow, bubbleOpacityNow);
 				if (s) applyBubbleTheme(s, bubbleThemeNow, bubbleOpacityNow);
 			}, [bubbleThemeNow, bubbleOpacityNow]);
-			function playTrack(track, volume) {
-				try {
-					const audio = new Audio("/codex-pet-sound?track=" + encodeURIComponent(track) + "&t=" + Date.now());
-					const removeAudio = () => {
-						activeAudioRef.current.delete(audio);
-					};
-					audio.addEventListener("ended", removeAudio, { once: true });
-					audio.addEventListener("error", removeAudio, { once: true });
-					activeAudioRef.current.add(audio);
-					audio.volume = typeof volume === "number" ? Math.min(1, Math.max(0, volume)) : .6;
-					const played = audio.play();
-					if (played && played.catch) played.catch((e) => {
-						removeAudio();
-						if (e && e.name === "NotAllowedError") console.warn("[dsh-codex-pet] " + track + " voice blocked by autoplay policy until first user gesture");
-					});
-				} catch (e) {
-					console.warn("[dsh-codex-pet] " + track + " audio unavailable:", e);
-				}
-			}
-			function stopActiveAudio() {
-				for (const audio of activeAudioRef.current) try {
-					audio.pause();
-					audio.currentTime = 0;
-				} catch (e) {}
-				activeAudioRef.current.clear();
-			}
-			/** Play one scenario track at master × track volume, honoring switches. */
-			function playScenarioTrack(kind) {
-				const s = soundStateRef.current;
-				if (!s || s.enabled === false) return;
-				const t = s.tracks && s.tracks[kind] || {};
-				if (t.enabled === false) return;
-				playTrack(kind, s.volume * (typeof t.volume === "number" ? t.volume : 100) / 1e4);
-			}
-			function playDoneSound() {
-				playScenarioTrack("done");
-			}
 			function showSummaryBubble(text) {
 				const b = summaryBubbleRef.current;
 				if (!b || !text) return;
@@ -1567,9 +1501,8 @@ window.__ModuleLoader__.load({
 				const onClick = (e) => {
 					const target = e.target;
 					if (!(target && target.closest ? target.closest("button[aria-label=\"停止生成\"], button[aria-label=\"Stop generating\"]") : null)) return;
-					stopMuteUntilRef.current = Date.now() + 8e3;
+					suppressWaveUntilRef.current = Date.now() + 8e3;
 					clearTimeout(doneTimerRef.current);
-					playScenarioTrack("interrupt");
 				};
 				document.addEventListener("click", onClick, true);
 				return () => document.removeEventListener("click", onClick, true);
@@ -1593,31 +1526,24 @@ window.__ModuleLoader__.load({
 					pet.setAnimation("waiting");
 				} else {
 					if (opts.wave !== false && prevWorking.current) {
-						if (latestTurnInterrupted(snap) || Date.now() < stopMuteUntilRef.current) {
-							pet.clearLook();
-							pet.setAnimation("idle");
-						} else if (latestTurnErrored(snap)) {
-							pet.clearLook();
-							pet.setAnimation("idle");
-						} else {
-							pet.clearLook();
-							pet.setAnimation("idle");
+						pet.clearLook();
+						pet.setAnimation("idle");
+						if (!latestTurnInterrupted(snap) && !latestTurnErrored(snap) && Date.now() >= suppressWaveUntilRef.current) {
 							const sessionId = activeSessionRef.current;
 							clearTimeout(doneTimerRef.current);
 							doneTimerRef.current = setTimeout(() => {
 								const current = snapshotRef.current;
-								if (!shouldPlayDone(current, {
+								if (!shouldWave(current, {
 									activeSessionId: activeSessionRef.current,
 									expectedSessionId: sessionId,
 									activity: activityRef.current,
-									muteUntil: stopMuteUntilRef.current,
+									suppressWaveUntil: suppressWaveUntilRef.current,
 									now: Date.now()
 								})) return;
 								const currentPet = petRef.current;
 								if (!currentPet) return;
 								currentPet.clearLook();
 								currentPet.play("waving", { then: "idle" });
-								playDoneSound();
 							}, DONE_CONFIRM_DELAY_MS);
 						}
 					} else pet.setAnimation("idle");
@@ -1836,7 +1762,7 @@ window.__ModuleLoader__.load({
 			return react.createElement("div", { style: {
 				display: "grid",
 				gap: "8px"
-			} }, button("/api/codex-pet/reset-position", "还原位置（把桌宠移回默认角落）", "还原中…"), button("/api/codex-pet/reset-all", "还原全部设定（恢复所有默认设置）", "还原中…", "将把所有设置恢复为默认值：位置、大小、显示、鼠标追踪、气泡、定期总结和提示音。宠物选择与已导入的宠物文件、自定义提示音会保留。继续吗？"));
+			} }, button("/api/codex-pet/reset-position", "还原位置（把桌宠移回默认角落）", "还原中…"), button("/api/codex-pet/reset-all", "还原全部设定（恢复所有默认设置）", "还原中…", "将把位置、大小、显示、鼠标追踪、气泡和定期总结恢复为默认值。宠物选择与已导入的宠物文件会保留。继续吗？"));
 		}
 		function sectionTitle(text) {
 			return react.createElement("div", { style: {
@@ -2066,246 +1992,6 @@ window.__ModuleLoader__.load({
 				fontSize: "12px"
 			} }, error) : null);
 		}
-		function SoundControls({ sound, hasCustomSounds, reload }) {
-			const inputRef = react.useRef(null);
-			const uploadTrackRef = react.useRef("done");
-			const [busy, setBusy] = react.useState(false);
-			const [error, setError] = react.useState("");
-			const post = (patch) => {
-				setError("");
-				fetch("/api/codex-pet/set-config", {
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ sound: patch })
-				}).then((r) => {
-					if (!r.ok) throw new Error("HTTP " + r.status);
-					reload();
-				}).catch((e) => setError("场景语音设置保存失败：" + (e && e.message || "网络错误")));
-			};
-			const previewTrack = (track) => {
-				setError("");
-				try {
-					const audio = new Audio("/codex-pet-sound?track=" + track + "&t=" + Date.now());
-					const tv = sound && sound.tracks && sound.tracks[track] && sound.tracks[track].volume;
-					audio.volume = Math.max(0, Math.min(1, ((sound && sound.volume) ?? 60) * (typeof tv === "number" ? tv : 100) / 1e4));
-					audio.play().catch((e) => {
-						if (e && e.name === "NotAllowedError") setError("浏览器自动播放策略拦截：先在页面上任意点击一次再试");
-						else setError(track + " 音加载失败（" + (e && e.name || "未知") + "）");
-					});
-				} catch {
-					setError("音频播放失败");
-				}
-			};
-			const onFile = (e) => {
-				const file = e.target.files && e.target.files[0];
-				e.target.value = "";
-				if (!file) return;
-				setBusy(true);
-				setError("");
-				fetch("/api/codex-pet/sound?track=" + encodeURIComponent(uploadTrackRef.current || "done"), {
-					method: "POST",
-					body: file
-				}).then((r) => r.json()).then((d) => {
-					if (d && d.ok === false) throw new Error(d.error || "上传失败");
-					reload();
-				}).catch((e2) => setError(e2 && e2.message ? String(e2.message) : "上传失败")).finally(() => setBusy(false));
-			};
-			const masterOn = !((sound && sound.enabled) === false);
-			const tracksCfg = sound && sound.tracks || {};
-			const customMap = hasCustomSounds || {};
-			const volume = sound && typeof sound.volume === "number" ? sound.volume : 60;
-			const dimmed = {
-				opacity: masterOn ? 1 : .4,
-				pointerEvents: masterOn ? "auto" : "none",
-				transition: "opacity 0.25s ease"
-			};
-			const ghostButton = {
-				background: "transparent",
-				border: "1px solid rgba(255,255,255,0.14)",
-				color: "#c9ccd4",
-				padding: "3px 10px",
-				borderRadius: "6px",
-				fontSize: "12px",
-				cursor: "pointer",
-				whiteSpace: "nowrap"
-			};
-			const previewButton = Object.assign({}, ghostButton, {
-				color: "#9ec1ff",
-				borderColor: "rgba(158,193,255,0.35)"
-			});
-			const trackCfg = (id) => tracksCfg[id] || {};
-			const trackVolume = (id) => {
-				const v = trackCfg(id).volume;
-				return typeof v === "number" ? v : 100;
-			};
-			const SCENARIOS = [
-				{
-					id: "done",
-					label: "任务完成时"
-				},
-				{
-					id: "error",
-					label: "遇到错误时"
-				},
-				{
-					id: "interrupt",
-					label: "被中断时"
-				}
-			];
-			const scenarioRow = (sc) => react.createElement("div", {
-				key: sc.id,
-				style: {
-					display: "grid",
-					gap: "7px",
-					padding: "9px 11px",
-					borderRadius: "8px",
-					background: "rgba(255,255,255,0.025)"
-				}
-			}, react.createElement("div", { style: {
-				display: "flex",
-				alignItems: "center",
-				gap: "8px"
-			} }, react.createElement("input", {
-				type: "checkbox",
-				checked: trackCfg(sc.id).enabled !== false,
-				onChange: (e) => post({ tracks: Object.assign({}, tracksCfg, { [sc.id]: Object.assign({}, trackCfg(sc.id), { enabled: e.target.checked }) }) })
-			}), react.createElement("span", { style: {
-				fontSize: "13px",
-				color: "#e2e2e2",
-				whiteSpace: "nowrap"
-			} }, sc.label), react.createElement("span", { style: { flex: 1 } }), react.createElement("button", {
-				type: "button",
-				onClick: () => previewTrack(sc.id),
-				style: previewButton,
-				title: "试听这条场景语音"
-			}, "▶ 试听")), react.createElement("div", { style: {
-				display: "flex",
-				alignItems: "center",
-				gap: "8px",
-				paddingLeft: "24px"
-			} }, react.createElement("span", { style: {
-				fontSize: "11px",
-				color: "#8b8b8b",
-				whiteSpace: "nowrap"
-			} }, "音量"), react.createElement("input", {
-				type: "range",
-				min: 0,
-				max: 100,
-				step: 10,
-				value: trackVolume(sc.id),
-				title: "这条场景的相对音量（最终音量 = 总音量 × 此处）",
-				style: {
-					flex: 1,
-					minWidth: 0,
-					maxWidth: "170px",
-					accentColor: "#9ec1ff"
-				},
-				onChange: (e) => post({ tracks: Object.assign({}, tracksCfg, { [sc.id]: Object.assign({}, trackCfg(sc.id), { volume: Number(e.target.value) }) }) })
-			}), react.createElement("span", { style: {
-				fontSize: "11px",
-				color: "#9aa0a6",
-				minWidth: "34px",
-				textAlign: "right",
-				whiteSpace: "nowrap"
-			} }, trackVolume(sc.id) + "%"), react.createElement("button", {
-				type: "button",
-				onClick: () => {
-					uploadTrackRef.current = sc.id;
-					if (inputRef.current) inputRef.current.click();
-				},
-				disabled: busy,
-				style: Object.assign({}, ghostButton, { marginLeft: "auto" }),
-				title: "上传这条场景的自定义音频（wav / mp3 / ogg / m4a / flac / webm）"
-			}, busy && uploadTrackRef.current === sc.id ? "上传中…" : "自定义音频"), customMap[sc.id] ? react.createElement("button", {
-				type: "button",
-				onClick: () => {
-					setError("");
-					fetch("/api/codex-pet/reset-sound?track=" + sc.id, {
-						method: "POST",
-						headers: { "content-type": "application/json" },
-						body: "{}"
-					}).then((r) => {
-						if (!r.ok) throw new Error("HTTP " + r.status);
-						reload();
-					}).catch((e) => setError("恢复内置音频失败：" + (e && e.message || "网络错误")));
-				},
-				style: ghostButton,
-				title: "移除自定义音频，回到内置"
-			}, "内置") : null));
-			return react.createElement("div", { style: {
-				display: "grid",
-				gap: "10px"
-			} }, react.createElement("div", { style: {
-				display: "grid",
-				gap: "10px"
-			} }, react.createElement("div", { style: {
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between"
-			} }, react.createElement("span", { style: {
-				fontSize: "13px",
-				color: "#e2e2e2"
-			} }, "启用场景语音"), react.createElement("label", { style: {
-				display: "flex",
-				alignItems: "center",
-				gap: "6px",
-				cursor: "pointer"
-			} }, react.createElement("input", {
-				type: "checkbox",
-				checked: masterOn,
-				onChange: (e) => post({ enabled: e.target.checked })
-			}), react.createElement("span", { style: {
-				fontSize: "12px",
-				color: "#9aa0a6"
-			} }, masterOn ? "开" : "关"))), react.createElement("div", { style: {
-				display: "flex",
-				alignItems: "center",
-				gap: "8px"
-			} }, react.createElement("span", { style: {
-				fontSize: "11px",
-				color: "#8b8b8b",
-				whiteSpace: "nowrap"
-			} }, "音量"), react.createElement("input", {
-				type: "range",
-				min: 0,
-				max: 100,
-				step: 5,
-				value: volume,
-				title: "总音量（最终音量 = 总音量 × 场景音量）",
-				style: {
-					flex: 1,
-					minWidth: 0,
-					maxWidth: "220px",
-					accentColor: "#9ec1ff"
-				},
-				onChange: (e) => post({ volume: Number(e.target.value) })
-			}), react.createElement("span", { style: {
-				fontSize: "12px",
-				color: "#9aa0a6",
-				minWidth: "34px",
-				textAlign: "right",
-				whiteSpace: "nowrap"
-			} }, volume + "%"))), customMap.done ? react.createElement("div", { style: {
-				color: "#d08c3a",
-				fontSize: "12px"
-			} }, "任务完成音当前使用自定义音频 — 点该行『内置』可回到内置语音轮换。") : null, react.createElement("div", { style: Object.assign({
-				display: "grid",
-				gap: "8px"
-			}, dimmed) }, react.createElement("div", { style: {
-				fontSize: "11px",
-				color: "#8b8b8b",
-				letterSpacing: "0.04em"
-			} }, "触发场景 TRIGGER EVENTS"), SCENARIOS.map(scenarioRow)), react.createElement("input", {
-				ref: inputRef,
-				type: "file",
-				accept: ".wav,.mp3,.ogg,.m4a,.flac,.webm",
-				style: { display: "none" },
-				onChange: onFile
-			}), error ? react.createElement("div", { style: {
-				color: "#e5484d",
-				fontSize: "12px"
-			} }, error) : null);
-		}
 		function SettingsSection() {
 			const [state, setState] = react.useState(null);
 			const load = () => {
@@ -2367,10 +2053,6 @@ window.__ModuleLoader__.load({
 			})), react.createElement(ImportButton, { onImported: load }), sectionTitle("还原 Reset"), react.createElement(ResetControls, { reload: load }), sectionTitle("定期总结 Turn Summary"), react.createElement(SummaryControls, {
 				summary: state.summary,
 				reload: load
-			}), sectionTitle("完成提示音 Done Chime"), react.createElement(SoundControls, {
-				sound: state.sound,
-				hasCustomSounds: state.hasCustomSounds || {},
-				reload: load
 			}));
 		}
 		const inject = ["slots", "sessions"];
@@ -2396,7 +2078,6 @@ window.__ModuleLoader__.load({
 			}, () => react.createElement(SettingsSection)));
 		}
 		exports.__internals = {
-			SoundControls,
 			SummaryControls,
 			SettingsSection,
 			ResetControls,
@@ -2405,7 +2086,7 @@ window.__ModuleLoader__.load({
 			groupPets,
 			latestTurnInterrupted,
 			latestTurnErrored,
-			shouldPlayDone,
+			shouldWave,
 			completedTurnsOf,
 			completedModelRequestsOf,
 			mergeConversationSnapshot,

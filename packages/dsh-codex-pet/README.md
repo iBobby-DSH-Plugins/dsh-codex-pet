@@ -1,6 +1,6 @@
 # @signalight/dsh-codex-pet
 
-Runtime package of the [iBobby-DSH-Plugins/dsh-codex-pet fork](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet), derived from Signalight/codex-to-dsh-pet. It renders Codex v1/v2 spritesheet pets with activity bubbles, optional summaries, and scenario sounds.
+Runtime package of the [iBobby-DSH-Plugins/dsh-codex-pet fork](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet), derived from Signalight/codex-to-dsh-pet. It renders Codex v1/v2 spritesheet pets with activity bubbles and optional summaries.
 
 ## Compatibility
 

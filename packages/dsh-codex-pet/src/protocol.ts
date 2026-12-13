@@ -45,16 +45,10 @@ export interface Summary {
   maxChars: number
   bubbleSeconds: number
 }
-export interface Sound {
-  enabled: boolean
-  volume: number
-  tracks: Record<string, { enabled: boolean; volume: number }>
-}
 export interface Persist {
   petId: string | null
   display: Display
   summary: Summary
-  sound: Sound
   codexPets: { enabled: boolean }
 }
 export interface Journal {
@@ -84,7 +78,6 @@ export interface SummaryPayload {
 }
 export interface ConfigPatch extends Partial<Omit<Display, 'layoutRev'>> {
   summary?: Partial<Summary>
-  sound?: Partial<Sound>
   codexPets?: { enabled?: boolean }
 }
 
@@ -92,6 +85,5 @@ export interface PetState extends Persist {
   codexPetsDir: string | null
   pet: PetView | null
   pets: PetView[]
-  hasCustomSounds: Record<string, boolean>
-  pulses: Record<'error' | 'interrupt', { at: number; sessionId: string }>
+  lastError: { at: number; sessionId: string } | null
 }

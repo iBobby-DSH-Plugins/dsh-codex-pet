@@ -2,7 +2,7 @@
 
 中文 · [English](README.en.md)
 
-为 DSH Web UI 和 Desktop 渲染 Codex 桌宠图集。支持拖拽、活动姿势、进度气泡、导入宠物及读取本机 Codex 宠物；可选定期总结和完成/错误/中断提示音。
+为 DSH Web UI 和 Desktop 渲染 Codex 桌宠图集。支持拖拽、活动姿势、进度气泡、导入宠物及读取本机 Codex 宠物；可选定期总结。
 
 本仓库是 [Signalight/codex-to-dsh-pet](https://github.com/Signalight/codex-to-dsh-pet) 的 fork。以下安装的是本 fork；运行时位于 `packages/dsh-codex-pet`，根目录另有可选的每宠插件导出工具。
 
@@ -30,7 +30,7 @@ dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
 - 「显示模型工作」统一控制思考提示、流式文本和运行工具气泡。
 - Codex 宠物默认从 `~/.codex/pets` 读取，可用 `CODEX_HOME` 指定位置，也可在设置中关闭。
 - 定期总结默认关闭；启用后会将有限的会话片段发送给所选模型，并产生模型用量。
-- 「还原位置」修正位置；「还原全部设定」保留宠物选择、导入文件和自定义音频。
+- 「还原位置」修正位置；「还原全部设定」保留宠物选择和导入文件。
 
 ## 文档
 
@@ -39,4 +39,4 @@ dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
 - [开发约定](AGENTS.md) · [历史记录](docs/CHANGELOG.md)
 - [素材版权与许可](LEGAL.md) · [MIT 代码许可](LICENSE)
 
-内置示例角色图集按 CC BY-NC 4.0 授权，声音素材与代码按 MIT 授权；用户导入素材需自行具备使用权。详见 LEGAL。
+内置示例角色图集按 CC BY-NC 4.0 授权，代码按 MIT 授权；用户导入素材需自行具备使用权。详见 LEGAL。

@@ -17,7 +17,7 @@
 - Progress bubble showing the running tool name or the live model text tail.
 - One **显示模型工作 / Model work** switch controls the thinking placeholder, streamed assistant output and running tool/command bubble together (default on). Legacy settings migrate to off only when both former switches were off.
 - Optional right-click to hide the pet and all its bubbles for 10 seconds (default off). The former context menu is removed entirely; disabled means no right-click action.
-- Below 768 CSS px of viewport width, the pet, bubbles and journal stay hidden on that page. They return when the viewport is wide enough; height changes, such as the on-screen keyboard, do not trigger this rule. Visibility preferences, sounds and session activity are unchanged.
+- Below 768 CSS px of viewport width, the pet, bubbles and journal stay hidden on that page. They return when the viewport is wide enough; height changes, such as the on-screen keyboard, do not trigger this rule. Visibility preferences and session activity are unchanged.
 - When the overlay is visible, the pet is clamped to the visible viewport on drag, initial placement and resize; repaired saved positions persist automatically. A narrow page never repairs the shared position.
 - Optional fixed-interval first-person LLM summaries, with a per-session journal
   shown when hovering the pet only while periodic summaries are enabled (including
@@ -28,8 +28,6 @@
   content to the selected LLM and incurs that provider's usage/cost. Select a
   provider and model before enabling summaries. Cadence and bubble duration
   are configurable.
-- Configurable completion, error and interruption voices, including per-track
-  volume, bundled rotating takes and user-uploaded audio overrides.
 - Zero per-pet code: the browser half is registry-driven from `/api/codex-pet/*`.
 
 ## DSH compatibility
@@ -56,7 +54,7 @@ the pet appeared but never spoke). The overlay now reads the internal
 - `hooks.session` → `running`, `openState`;
 - `uiSession.pendingInteractions` maps each binding key directly to the current request (approval, question, or plan review). `pendingSubmissions` are submission echoes, not requests for human input;
 - `nodes` / `turnEnds` are rebuilt from the trajectory event nodes, keeping the
-  done chime and the periodic summaries working. `ui-trajectory` pushes the
+  completion wave and periodic summaries working. `ui-trajectory` pushes the
   **finalized node itself** into `eventNodes` (`{ kind: "user" | "assistant" |
   "tool-result", seq, turn, step, blocks, … }`), so that is the shape read here;
   the older `{ data: { kind, node } }` contribution wrapper is still accepted as
@@ -159,14 +157,14 @@ src/                  # TS edit sources; lib/ contains generated runtime JS/maps
 
 ### API
 
-Every runtime endpoint requires an authenticated Host owner, including atlas files and audio overrides. Authenticated viewers receive HTTP 403 before the handler reads a body, accesses local files or requests a model. Private responses use `Cache-Control: private, no-store`. The optional standalone exporter embeds its artwork and registers no HTTP routes.
+Every runtime endpoint requires an authenticated Host owner, including atlas files. Authenticated viewers receive HTTP 403 before the handler reads a body, accesses local files or requests a model. Private responses use `Cache-Control: private, no-store`. The optional standalone exporter embeds its artwork and registers no HTTP routes.
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/codex-pet/pets` | GET | pet registry (list of definitions) |
 | `/api/codex-pet/state` | GET | selected pet, display config, `codexPets` switch + `codexPetsDir`, pet list with `source` / `spriteVersionNumber` |
 | `/api/codex-pet/set-pet` | POST | `{ petId }` — switch pet |
-| `/api/codex-pet/set-config` | POST | update display, `summary`, `sound`, or `{ codexPets: { enabled } }` |
+| `/api/codex-pet/set-config` | POST | update display, `summary`, or `{ codexPets: { enabled } }` |
 | `/api/codex-pet/set-visible` | POST | `{ visible }` |
 | `/api/codex-pet/reset-position` | POST | drop a dragged `left`/`top` so the pet is re-seated by its pin |
 | `/api/codex-pet/reset-all` | POST | restore every setting to its default; pet choice and imported files stay |
@@ -174,14 +172,9 @@ Every runtime endpoint requires an authenticated Host owner, including atlas fil
 | `/api/codex-pet/models` | GET | available LLM providers and models for summaries |
 | `/api/codex-pet/summarize` | POST | summarize one completed assistant-request batch |
 | `/api/codex-pet/journal?session=<id>&limit=<n>` | GET | recent persisted summaries (`&all=1` returns all records for manual coverage checks) |
-| `/api/codex-pet/sound?track=<id>` | POST | upload a raw audio override (8 MiB maximum) |
-| `/api/codex-pet/reset-sound?track=<id>` | POST | remove an audio override |
-| `/codex-pet-sound?track=<id>` | GET | stream the effective `done`, `error`, or `interrupt` track |
 | `/codex-pet/<id>/<file>` | GET | pet.json + spritesheet assets |
 
-Summary journals are stored under `~/.dsh/codex-pet-journal/`. Uploaded voice
-overrides are stored under `~/.dsh/pets/sounds/` and survive plugin updates.
-
+Summary journals are stored under `~/.dsh/codex-pet-journal/`.
 
 ## Validation
 

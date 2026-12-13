@@ -1,5 +1,5 @@
 import { detectImageExt, detectSpriteVersion, dshHome, petEntryView, resolvePetManifest, userPetsDir } from "./registry.js";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 // packages/dsh-codex-pet/src/service.ts
@@ -7,12 +7,6 @@ import { createHash } from "node:crypto";
 * Pet service — owns the persisted selection + display config and exposes the
 * read/update methods the JSON routes call. State persists to
 * '${DSH_HOME:-~/.dsh}/codex-pet.json' so a drag or resize survives a restart.
-*
-* Two feature sections live beside the original display config:
-* - summary: periodic model-request summaries (interval, model route, bubble).
-* - sound:   the task-finished chime (enabled/volume); the audio file itself
-*            lives on disk ('~/.dsh/pets/sounds/done.*' overrides the built-in
-*            assets/sounds/done.wav) so users can replace it freely.
 * @module dsh-codex-pet/service
 */
 const PERSIST_FILE = "codex-pet.json";
@@ -38,49 +32,12 @@ const DEFAULT_SUMMARY = {
 	maxChars: 220,
 	bubbleSeconds: 12
 };
-/** Scenario voice defaults; volume is 0..100. */
-const DEFAULT_SOUND = {
-	enabled: true,
-	volume: 60,
-	tracks: {
-		done: {
-			enabled: true,
-			volume: 100
-		},
-		error: {
-			enabled: true,
-			volume: 100
-		},
-		interrupt: {
-			enabled: true,
-			volume: 100
-		}
-	}
-};
 /**
 * Pet sources the user can turn on and off. 'codexPets' reads the pets Codex
 * desktop installed itself ('${CODEX_HOME:-~/.codex}/pets') straight off disk,
 * in place, so they never have to be imported twice; it defaults to on.
 */
 const DEFAULT_CODEX_PETS = { enabled: true };
-/** User-replaceable chime directory: '${DSH_HOME:-~/.dsh}/pets/sounds'. */
-function userSoundsDir(env = process.env) {
-	return join(dshHome(env), "pets", "sounds");
-}
-const SOUND_EXTS = [
-	".wav",
-	".mp3",
-	".ogg",
-	".m4a",
-	".flac",
-	".webm"
-];
-/** Scenario tracks that can each carry an override file and their own volume. */
-const TRACK_IDS = [
-	"done",
-	"error",
-	"interrupt"
-];
 function clampInt(value, min, max, fallback) {
 	const n = Math.round(Number(value));
 	return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
@@ -100,26 +57,6 @@ function sanitizeSummary(raw) {
 		bubbleSeconds: clampInt(src.bubbleSeconds, 3, 120, DEFAULT_SUMMARY.bubbleSeconds)
 	};
 }
-/** Normalize one untrusted sound section into the persisted shape. */
-function sanitizeSound(raw) {
-	const src = raw && typeof raw === "object" ? raw : {};
-	const rawTracks = src.tracks && typeof src.tracks === "object" ? src.tracks : {};
-	const rawEvents = src.events && typeof src.events === "object" ? src.events : {};
-	const tracks = {};
-	for (const id of TRACK_IDS) {
-		const raw = rawTracks[id] && typeof rawTracks[id] === "object" ? rawTracks[id] : {};
-		const legacyEnabled = rawEvents[id] !== void 0 ? rawEvents[id] !== false : void 0;
-		tracks[id] = {
-			enabled: raw.enabled !== void 0 ? raw.enabled !== false : legacyEnabled !== void 0 ? legacyEnabled : true,
-			volume: clampInt(raw.volume, 0, 100, 100)
-		};
-	}
-	return {
-		enabled: src.enabled !== false,
-		volume: clampInt(src.volume, 0, 100, DEFAULT_SOUND.volume),
-		tracks
-	};
-}
 /** Normalize the untrusted pet-source switches. */
 function sanitizeCodexPets(raw) {
 	return { enabled: (raw && typeof raw === "object" ? raw : {}).enabled !== false };
@@ -128,26 +65,15 @@ function persistPath(env = process.env) {
 	return join(dshHome(env), PERSIST_FILE);
 }
 var PetService = class {
-	constructor({ registry, loadPets, env = process.env, packageRoot }) {
+	lastError = null;
+	constructor({ registry, loadPets, env = process.env }) {
 		this.registry = registry;
 		this.loadPets = typeof loadPets === "function" ? loadPets : null;
 		this.env = env ?? process.env;
 		this.file = persistPath(this.env);
 		this.petsDir = userPetsDir(this.env);
-		this.soundsDir = userSoundsDir(this.env);
-		this.pulses = {
-			error: {
-				at: 0,
-				sessionId: ""
-			},
-			interrupt: {
-				at: 0,
-				sessionId: ""
-			}
-		};
 		this.journalDir = join(dshHome(this.env), "codex-pet-journal");
 		this.summaryInflight = /* @__PURE__ */ new Map();
-		this.builtInSoundDir = packageRoot ? join(packageRoot, "assets", "sounds") : null;
 		this.persist = this.load();
 		if (this.loadPets) this.reloadPets();
 		else this.ensurePetId();
@@ -173,7 +99,6 @@ var PetService = class {
 			petId: null,
 			display: { ...DEFAULT_DISPLAY },
 			summary: { ...DEFAULT_SUMMARY },
-			sound: { ...DEFAULT_SOUND },
 			codexPets: { ...DEFAULT_CODEX_PETS }
 		};
 		if (!existsSync(this.file)) return base;
@@ -190,7 +115,6 @@ var PetService = class {
 					};
 				})(),
 				summary: sanitizeSummary(parsed.summary),
-				sound: sanitizeSound(parsed.sound),
 				codexPets: sanitizeCodexPets(parsed.codexPets)
 			};
 		} catch {
@@ -207,70 +131,12 @@ var PetService = class {
 	pets() {
 		return this.registry.entries.map(petEntryView);
 	}
-	/** The user-uploaded override ('<track>.<ext>') for one track, or null. */
-	customSoundFile(track = "done") {
-		if (!TRACK_IDS.includes(track)) return null;
-		if (!existsSync(this.soundsDir)) return null;
-		let names = [];
-		try {
-			names = readdirSync(this.soundsDir);
-		} catch {
-			return null;
-		}
-		for (const ext of SOUND_EXTS) if (names.includes(track + ext)) {
-			const file = join(this.soundsDir, track + ext);
-			if (existsSync(file)) return file;
-		}
-		return null;
-	}
-	/**
-	* Store one uploaded track override. Any other extension of the same track
-	* is removed so exactly one override per track exists at a time.
-	*/
-	saveSound(buffer, track = "done") {
-		if (!TRACK_IDS.includes(track)) throw new Error("unknown-track");
-		const ext = detectAudioExt(buffer);
-		if (ext === null) throw new Error("unsupported-audio (use .wav/.mp3/.ogg/.m4a/.flac/.webm)");
-		if (!buffer || buffer.length === 0) throw new Error("empty-file");
-		if (buffer.length > 8388608) throw new Error("file-too-large (max 8MB)");
-		mkdirSync(this.soundsDir, { recursive: true });
-		for (const other of SOUND_EXTS) if (other !== ext) rmSync(join(this.soundsDir, track + other), { force: true });
-		writeFileSync(join(this.soundsDir, track + ext), buffer);
-		return this.state();
-	}
-	/** Remove one track's override; the built-in audio takes over again. */
-	resetSound(track = "done") {
-		if (!TRACK_IDS.includes(track)) throw new Error("unknown-track");
-		for (const ext of SOUND_EXTS) rmSync(join(this.soundsDir, track + ext), { force: true });
-		return this.state();
-	}
-	/** Record a scenario event so the next state poll plays its voice line. */
-	pulse(kind, sessionId = "") {
-		if (kind !== "error" && kind !== "interrupt") return;
-		const previous = this.pulses[kind].at;
-		this.pulses[kind] = {
-			at: Math.max(Date.now(), previous + 1),
-			sessionId: typeof sessionId === "string" ? sessionId : ""
+	/** Keep a failed turn from triggering the completion wave. */
+	recordError(sessionId) {
+		this.lastError = {
+			at: Math.max(Date.now(), (this.lastError?.at ?? 0) + 1),
+			sessionId
 		};
-	}
-	/**
-	* Resolve a scenario track's audio file: the user override first, then the
-	* built-in takes ('<track>-1.wav' …) rotating randomly so repeated triggers
-	* vary, then the plain legacy '<track>.<ext>' file.
-	*/
-	trackFile(track) {
-		if (!TRACK_IDS.includes(track)) return null;
-		const custom = this.customSoundFile(track);
-		if (custom) return custom;
-		if (this.builtInSoundDir) {
-			const takes = readdirSyncSafe(this.builtInSoundDir).filter((name) => name.startsWith(track + "-") && SOUND_EXTS.some((ext) => name.endsWith(ext)));
-			if (takes.length) return join(this.builtInSoundDir, takes[Math.floor(Math.random() * takes.length)]);
-		}
-		for (const ext of SOUND_EXTS) {
-			const file = this.builtInSoundDir && join(this.builtInSoundDir, track + ext);
-			if (file && existsSync(file)) return file;
-		}
-		return null;
 	}
 	/** Journal file for one exact session id, hashed for filesystem safety. */
 	journalFileFor(sessionId) {
@@ -310,17 +176,11 @@ var PetService = class {
 			petId: this.persist.petId,
 			display: this.persist.display,
 			summary: this.persist.summary,
-			sound: this.persist.sound,
 			codexPets: { ...this.persist.codexPets },
 			codexPetsDir: this.registry.codexPetsDir ?? null,
 			pet: entry ? petEntryView(entry) : null,
 			pets: this.pets(),
-			hasCustomSounds: {
-				done: this.customSoundFile("done") !== null,
-				error: this.customSoundFile("error") !== null,
-				interrupt: this.customSoundFile("interrupt") !== null
-			},
-			pulses: { ...this.pulses }
+			lastError: this.lastError
 		};
 	}
 	setPetId(petId) {
@@ -345,17 +205,6 @@ var PetService = class {
 			...this.persist.summary,
 			...patch.summary
 		});
-		if (patch.sound && typeof patch.sound === "object") {
-			const tracks = patch.sound.tracks && typeof patch.sound.tracks === "object" ? {
-				...this.persist.sound.tracks,
-				...patch.sound.tracks
-			} : this.persist.sound.tracks;
-			this.persist.sound = sanitizeSound({
-				...this.persist.sound,
-				...patch.sound,
-				tracks
-			});
-		}
 		if (patch.codexPets && typeof patch.codexPets === "object") {
 			const next = sanitizeCodexPets({
 				...this.persist.codexPets,
@@ -391,11 +240,8 @@ var PetService = class {
 		return this.state();
 	}
 	/**
-	* Restore every setting to its shipped default: display (position, size,
-	* pin, visibility, bubble, eye tracking), periodic summaries, the done
-	* chime and the Codex pet source (back to on). Configuration only — the
-	* selected pet id, any imported pet files and any uploaded chime files are
-	* deliberately kept.
+	* Restore display settings, periodic summaries and the Codex pet source.
+	* Keep the selected pet and all imported files.
 	*/
 	resetAll() {
 		const rev = Number.isFinite(this.persist.display.layoutRev) ? this.persist.display.layoutRev : 0;
@@ -404,7 +250,6 @@ var PetService = class {
 			layoutRev: rev + 1
 		};
 		this.persist.summary = sanitizeSummary(DEFAULT_SUMMARY);
-		this.persist.sound = sanitizeSound(DEFAULT_SOUND);
 		this.persist.codexPets = { ...DEFAULT_CODEX_PETS };
 		this.reloadPets();
 		this.save();
@@ -632,25 +477,6 @@ async function streamText(llm, options) {
 	}
 	return text;
 }
-/** List a directory's file names; [] on any error (missing dir, permissions). */
-function readdirSyncSafe(dir) {
-	try {
-		return readdirSync(dir);
-	} catch {
-		return [];
-	}
-}
-/** Detect an audio container from the header bytes, or null. */
-function detectAudioExt(buffer) {
-	if (buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WAVE") return ".wav";
-	if (buffer.length >= 4 && buffer.toString("ascii", 0, 3) === "ID3") return ".mp3";
-	if (buffer.length >= 2 && buffer[0] === 255 && (buffer[1] & 224) === 224) return ".mp3";
-	if (buffer.length >= 4 && buffer.toString("ascii", 0, 4) === "OggS") return ".ogg";
-	if (buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp") return ".m4a";
-	if (buffer.length >= 4 && buffer.toString("ascii", 0, 4) === "fLaC") return ".flac";
-	if (buffer.length >= 4 && buffer[0] === 26 && buffer[1] === 69 && buffer[2] === 223 && buffer[3] === 163) return ".webm";
-	return null;
-}
-export { PetService, SUMMARY_TIMEOUT_MS, persistPath, userSoundsDir };
+export { PetService, SUMMARY_TIMEOUT_MS, persistPath };
 
 //# sourceMappingURL=service.js.map

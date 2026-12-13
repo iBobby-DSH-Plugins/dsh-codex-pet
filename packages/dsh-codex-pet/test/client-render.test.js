@@ -56,26 +56,9 @@ test('the body portal leaves native window drag regions intact', (t) => {
   assert.match(html, /-webkit-app-region:initial/);
 });
 
-test('SoundControls renders the unified scenario panel', () => {
-  const html = renderToString(react.createElement(mod.__internals.SoundControls, {
-    sound: {
-      enabled: true,
-      volume: 60,
-      tracks: {
-        done: { enabled: true, volume: 100 },
-        error: { enabled: false, volume: 70 },
-        interrupt: { enabled: true, volume: 100 },
-      },
-    },
-    hasCustomSounds: { done: false, error: true, interrupt: false },
-    reload: () => {},
-  }));
-  for (const needle of ['任务完成时', '遇到错误时', '被中断时', '启用场景语音', '内置', '试听']) {
-    assert.ok(html.includes(needle), 'rendered html should contain ' + needle);
-  }
-  assert.ok(!html.includes('音色风格'), 'the persona picker is gone - takes rotate instead');
-  const afterErrorRow = html.split('遇到错误时')[1] || '';
-  assert.ok(afterErrorRow.includes('内置'), 'error row with an override should offer the built-in revert');
+test('pet settings and activity no longer provide audio controls or playback', () => {
+  assert.equal('SoundControls' in mod.__internals, false);
+  assert.doesNotMatch(source, /new Audio\(|codex-pet-sound|场景语音|完成提示音/);
 });
 
 test('latestTurnInterrupted flags the newest aborted turn only', () => {
@@ -112,12 +95,12 @@ test('latestTurnErrored flags the newest failed turn only', () => {
 });
 
 test('deferred done check uses the latest failure state', () => {
-  const { shouldPlayDone } = mod.__internals;
+  const { shouldWave } = mod.__internals;
   const state = {
     activeSessionId: 'session-a',
     expectedSessionId: 'session-a',
     activity: 'idle',
-    muteUntil: 0,
+    suppressWaveUntil: 0,
     now: 100,
   };
   const clean = {
@@ -129,10 +112,10 @@ test('deferred done check uses the latest failure state', () => {
     nodes: [{ kind: 'turn-error', turn: 1, message: 'boom' }],
   };
 
-  assert.equal(shouldPlayDone(clean, state), true);
-  assert.equal(shouldPlayDone(failed, state), false, 'a failure arriving during the delay suppresses done');
-  assert.equal(shouldPlayDone(clean, { ...state, activeSessionId: 'session-b' }), false, 'a session switch cancels done');
-  assert.equal(shouldPlayDone(clean, { ...state, muteUntil: 101 }), false, 'an error/interrupt mute cancels done');
+  assert.equal(shouldWave(clean, state), true);
+  assert.equal(shouldWave(failed, state), false, 'a failure arriving during the delay suppresses done');
+  assert.equal(shouldWave(clean, { ...state, activeSessionId: 'session-b' }), false, 'a session switch cancels done');
+  assert.equal(shouldWave(clean, { ...state, suppressWaveUntil: 101 }), false, 'a stop suppresses the completion wave');
 });
 
 test('summary cadence counts completed model requests within one turn', () => {
