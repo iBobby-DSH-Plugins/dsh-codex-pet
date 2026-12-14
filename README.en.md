@@ -8,7 +8,7 @@ This repository forks [Signalight/codex-to-dsh-pet](https://github.com/Signaligh
 
 ## Compatibility
 
-Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
+Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
 
 ## Install
 

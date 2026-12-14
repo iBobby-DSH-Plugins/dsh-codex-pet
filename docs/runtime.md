@@ -32,9 +32,9 @@
 
 ## DSH compatibility
 
-The exported package and the runtime declare `engines.dsh` as `0.3.0-rc.1`. DSH checks that requirement before activation. The runtime also pins its Host webserver and Client Slot peers to the inspected release. React 19 comes from the host's module table.
+The exported package and the runtime declare `engines.dsh` as `0.3.0-rc.1 || 0.3.0-rc.2`. DSH checks that requirement before activation. The runtime also accepts both versions of its Host webserver and Client Slot peers. React 19 comes from the host's module table.
 
-Verified with DSH 0.3.0-rc.1 through source review and automated checks. Desktop testing is pending.
+Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
 
 Legacy 0.1.x fallback code remains without a validation claim. The obsolete `@deepseek-ai/dsh-client-runtime` peer is not declared: DSH 0.2.0-rc.1 removed that package.
 
@@ -178,7 +178,7 @@ Summary journals are stored under `~/.dsh/codex-pet-journal/`.
 
 ## Validation
 
-Run `pnpm test` from the repository root. DSH 0.3.0-rc.1 was checked against source contracts and automated tests; these checks do not establish a real Desktop end-to-end result.
+Run `pnpm test` from the repository root. DSH 0.3.0-rc.2 was checked against source contracts and automated tests; these checks do not establish a real Desktop end-to-end result.
 
 See [LEGAL](../LEGAL.md) for assets and [AGENTS](../AGENTS.md) for development boundaries.
 
