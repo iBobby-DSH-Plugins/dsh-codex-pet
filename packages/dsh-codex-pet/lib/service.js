@@ -282,7 +282,7 @@ var PetService = class {
 				provider: route.provider,
 				model: route.model,
 				messages,
-				system: SUMMARY_SYSTEM_PROMPT,
+				system: "你是桌宠形态的 AI 编码助手本人。输入的 JSON 是你刚完成的一批模型请求的结构化记录（用户指令摘要、你自己的动作、工具调用序列、错误信息）。\n请用第一人称向主人播报这批请求的进展：我做了什么、用了哪些关键工具、有没有遇到错误。\n要求：使用第一人称\"我\"；只输出播报正文本身；不超过 100 字；语气自然口语化、像桌宠在说话；不要标题、编号、Markdown 或任何解释。",
 				maxTokens: 512,
 				signal: AbortSignal.timeout(SUMMARY_TIMEOUT_MS)
 			})).trim().slice(0, cfg.maxChars);
@@ -378,11 +378,6 @@ var PetService = class {
 };
 /** Aux-call deadline: bounded so a stuck provider cannot hold the HTTP request. */
 const SUMMARY_TIMEOUT_MS = 9e4;
-const SUMMARY_SYSTEM_PROMPT = [
-	"你是桌宠形态的 AI 编码助手本人。输入的 JSON 是你刚完成的一批模型请求的结构化记录（用户指令摘要、你自己的动作、工具调用序列、错误信息）。",
-	"请用第一人称向主人播报这批请求的进展：我做了什么、用了哪些关键工具、有没有遇到错误。",
-	"要求：使用第一人称\"我\"；只输出播报正文本身；不超过 100 字；语气自然口语化、像桌宠在说话；不要标题、编号、Markdown 或任何解释。"
-].join("\n");
 /** Validate one browser-supplied summary request. */
 function validateSummaryPayload(payload) {
 	const body = payload && typeof payload === "object" ? payload : {};

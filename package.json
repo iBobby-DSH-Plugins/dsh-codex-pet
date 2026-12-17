@@ -48,6 +48,7 @@
     "@deepseek-ai/dsh-agent": "0.3.0-rc.2"
   },
   "scripts": {
+    "prompts:format": "node scripts/prompt-markdown.mjs",
     "typecheck": "tsc -p tsconfig.host.json && tsc -p tsconfig.client.json",
     "build:runtime": "node scripts/build-runtime.mjs",
     "test": "node scripts/check.mjs test",

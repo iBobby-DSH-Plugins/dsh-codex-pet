@@ -2,6 +2,8 @@
 
 [Install and quick start](../README.en.md). Paths below are relative to the repository root.
 
+The optional summary instruction is edited in `prompts/summary.md`. Run `pnpm prompts:format` and `pnpm build:runtime` from the repository root. Only the nested runtime Host receives this text; request records are not reformatted.
+
 ## Features
 
 - Renders Codex spritesheet atlases (8 columns × 192×208 cells):
