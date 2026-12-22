@@ -1,19 +1,17 @@
-# @signalight/dsh-codex-pet
+# Codex 桌宠
 
-Runtime package of the [iBobby-DSH-Plugins/dsh-codex-pet fork](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet), derived from Signalight/codex-to-dsh-pet. It renders Codex v1/v2 spritesheet pets with activity bubbles and optional summaries.
+简体中文 · [English](README.en.md)
 
-## Compatibility
+在会话中显示可拖动的桌宠，用动作和气泡提示任务进度。
 
-Verified with DSH 0.3.0-rc.4 through source review and automated checks. Desktop testing is pending.
+已验证 DSH 0.3.0-rc.4 的源码、自动化检查及隔离 Web 加载，尚未在该版 Desktop 实测。
 
-## Install
+## 安装与使用
 
-From the fork checkout root, install this directory:
+在 Desktop 插件管理器中选择[本仓库](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet)的 `packages/dsh-codex-pet` 目录。重新启动 DSH，在「设置 → 桌宠」选择或导入宠物。无需运行导出器。
 
-```sh
-dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
-```
+[效果与使用说明](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/README.md) · [详细配置](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/runtime.md)
 
-Desktop users select this package directory in the application's plugin manager. No exporter or artwork build is required. Restart the Host, refresh the UI, then open Settings → 桌宠.
+## 来源与许可
 
-See the fork's [installation and usage guide](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/README.en.md), [runtime reference](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/runtime.md), and [asset licenses](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/LEGAL.md). The package name is retained for runtime resolution; an upstream npm install does not install this fork's changes.
+基于 Signalight/codex-to-dsh-pet。代码采用 MIT，Nastya 示例图集采用 CC BY-NC 4.0。详见[素材许可](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/LEGAL.md)。

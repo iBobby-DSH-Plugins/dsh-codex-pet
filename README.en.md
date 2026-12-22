@@ -1,42 +1,29 @@
-# dsh-codex-pet
+# Codex Pets
 
-[中文](README.md) · English
+[简体中文](README.md) · English
 
-Codex spritesheet pets for DSH Web UI and Desktop, with dragging, activity poses, progress bubbles, pet import, and local Codex pet discovery. Periodic model summaries are optional.
+Bring Codex pets into chat to show task progress through animation and speech bubbles.
 
-This repository forks [Signalight/codex-to-dsh-pet](https://github.com/Signalight/codex-to-dsh-pet). The instructions below install this fork. The runtime lives in `packages/dsh-codex-pet`; the root also contains an optional per-pet exporter.
+![Nastya beside the composer](https://raw.githubusercontent.com/iBobby-DSH-Plugins/dsh-codex-pet/main/docs/images/nastya.webp)
 
-## Compatibility
+DSH 0.3.0-rc.4 verified by source review, automated checks and isolated Web loading. Desktop testing on this version is pending.
 
-Verified with DSH 0.3.0-rc.4 through source review and automated checks. Desktop testing is pending.
+## Install and use
 
-## Install
-
-Install DSH, Node.js, and pnpm for DSH plugin installation. Clone this fork:
+Clone this repository, select the subdirectory below in the Desktop plugin manager and restart DSH. Avoid installing the upstream version alongside it.
 
 ```sh
 git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git
-cd dsh-codex-pet
-dsh plugin --profile web add "$PWD/packages/dsh-codex-pet"
 ```
 
-The runtime uses checked-in prebuilt JS and bundled artwork; do not run the root `build.js` for it. In Desktop, select `packages/dsh-codex-pet` in the application's plugin manager; the application owns the `desktop` profile. In Windows cmd, use the full directory path instead of `$PWD`.
+`dsh-codex-pet/packages/dsh-codex-pet`
 
-Restart the DSH Host and refresh the page, then select or import a pet in Settings → 桌宠. To update, update this checkout and add the same directory to the same profile again. Avoid mixing it with the upstream version or an exported per-pet plugin.
+Choose or import a pet in Settings → Pets. Drag it to reposition it. Pets hide when the window is narrower than 768 CSS pixels.
 
-## Use
+Local pets load from `~/.codex/pets` by default. You can disable this in settings. **Periodic summaries are off by default.** Enabling them sends excerpts to the selected model and consumes tokens.
 
-- The pet and its bubbles hide below 768 CSS px and reappear as the viewport widens, without changing the saved position or visibility setting.
-- **Model work** controls the thinking placeholder, streamed text, and running-tool bubble together.
-- Codex pets are read from `~/.codex/pets` by default; override with `CODEX_HOME` or disable the source in settings.
-- Periodic summaries are off by default. Enabling them sends bounded conversation excerpts to the selected model and incurs model usage.
-- Reset position repairs placement; reset all settings preserves the selected pet and imported files.
+[Settings and behavior](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/runtime.md) · [Export a pet](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/exporter.en.md)
 
-## Documentation
+## Sources and licensing
 
-- [Runtime settings, compatibility, and API](docs/runtime.md)
-- [Optional per-pet exporter](docs/exporter.en.md)
-- [Development rules](AGENTS.md) · [History](docs/CHANGELOG.md)
-- [Asset copyright and licensing](LEGAL.md) · [MIT code license](LICENSE)
-
-The bundled example character atlas uses CC BY-NC 4.0; the code uses MIT. Obtain the necessary rights for imported assets. See LEGAL.
+[Signalight/codex-to-dsh-pet](https://github.com/Signalight/codex-to-dsh-pet) · Code uses [MIT](LICENSE). The Nastya demo atlas uses [CC BY-NC 4.0](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/LEGAL.md), requiring attribution and noncommercial use.
