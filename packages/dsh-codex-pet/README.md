@@ -4,7 +4,7 @@ Runtime package of the [iBobby-DSH-Plugins/dsh-codex-pet fork](https://github.co
 
 ## Compatibility
 
-Verified with DSH 0.3.0-rc.2 through source review and automated checks. Desktop testing is pending.
+Verified with DSH 0.3.0-rc.4 through source review and automated checks. Desktop testing is pending.
 
 ## Install
 

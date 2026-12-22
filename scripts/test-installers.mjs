@@ -31,7 +31,7 @@ try {
  assert.ok(map.sources.every((_,index)=>typeof map.sourcesContent?.[index]==='string'), 'exported Host map must embed its sources')
  assert.ok(!readFileSync(join(petDir,'lib/client.js'),'utf8').includes('sourceMappingURL='), 'injected Client must not reference the template map')
  const exported=JSON.parse(readFileSync(join(installed,'fixture-pet/package.json'),'utf8'))
- assert.equal(exported.engines.dsh, '0.3.0-rc.1 || 0.3.0-rc.2')
+ assert.equal(exported.engines.dsh, '0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.4')
  assert.equal(exported.name,'fixture-pet');assert.equal(exported.main,'lib/index.js')
  for(const field of ['devDependencies','scripts','packageManager','private','workspaces'])assert.ok(!(field in exported),`development field copied: ${field}`)
  const body=readFileSync(patch,'utf8');assert.equal((body.match(/name: ['"]?@signalight\/dsh-codex-pet/g)??[]).length,1);assert.equal((body.match(/name: ['"]?fixture-pet/g)??[]).length,1)
