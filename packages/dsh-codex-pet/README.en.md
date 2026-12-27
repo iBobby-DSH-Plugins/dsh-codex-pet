@@ -4,7 +4,7 @@
 
 A draggable pet shows task progress through animation and speech bubbles.
 
-Verified on DSH 0.3.0-rc.4 by source review, automated checks and isolated Web loading. Desktop testing on this version is pending.
+Verified on DSH 0.4.0-rc.1 by source review, automated checks and isolated Web loading. Desktop testing on this version is pending.
 
 ## Install and use
 

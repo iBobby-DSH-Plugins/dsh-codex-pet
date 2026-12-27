@@ -1226,25 +1226,14 @@ function mergeConversationSnapshot(
   binding: Binding | undefined,
   live: Snapshot | null | undefined,
   session: Snapshot | null | undefined,
-  chat: Snapshot | null | undefined,
   pendingInteraction: unknown,
 ): Snapshot | null {
-  // Current ChatSnapshot keeps its flat tail under legacy.
-  chat = chat?.legacy ?? chat
-  if (!binding && !live && !session && !chat) return null
+  if (!binding && !live && !session) return null
   const projection = legacyProjectionOf(live)
-  // The live tail of the running step arrives on the `chat` hook —
-  // ui-chat's target snapshot (nodes / turnEnds / partial /
-  // runningCalls). ui-trajectory's own `partial` only fills in once its
-  // target has accumulated chunks, so it stays the fallback for hosts
-  // that never registered the chat hook.
-  const chatPartial = (chat && chat.partial) || null
-  const chatCalls =
-    chat && Array.isArray(chat.runningCalls) ? chat.runningCalls : null
+  // The trajectory hook owns streaming text and running calls.
   const liveCalls =
     live && Array.isArray(live.runningCalls) ? live.runningCalls : null
   const liveTurns = live && live.turnEnds
-  const chatTurns = chat && chat.turnEnds
   const bindingId = binding
     ? binding.key !== undefined
       ? binding.key
@@ -1267,15 +1256,13 @@ function mergeConversationSnapshot(
     running: !!(session ? session.running : live && live.running),
     pending: pendingSource,
     openState: openState === undefined ? null : openState,
-    partial: chatPartial || (live && live.partial) || null,
-    runningCalls:
-      chatCalls && chatCalls.length > 0 ? chatCalls : liveCalls || [],
+    partial: (live && live.partial) || null,
+    runningCalls: liveCalls || [],
     requests: live && Array.isArray(live.requests) ? live.requests : null,
     views: (live && live.views) || null,
     nodes: live && Array.isArray(live.nodes) ? live.nodes : projection.nodes,
     turnEnds:
       (liveTurns && liveTurns.size ? liveTurns : null) ||
-      (chatTurns && chatTurns.size ? chatTurns : null) ||
       projection.turnEnds,
   }
 }
@@ -1307,7 +1294,6 @@ function useConversationSnapshot(
   const hooks = carrier && carrier.hooks
   const sessionSource = hooks && hooks.session
   const trajectorySource = hooks && hooks.trajectory
-  const chatSource = hooks && hooks.chat
 
   const sessionSnap = react.useSyncExternalStore(
     (cb) => (sessionSource ? sessionSource.subscribe(cb) : () => {}),
@@ -1317,11 +1303,6 @@ function useConversationSnapshot(
     (cb) => (trajectorySource ? trajectorySource.subscribe(cb) : () => {}),
     () => (trajectorySource ? trajectorySource.getSnapshot() : null),
   )
-  const chatSnap = react.useSyncExternalStore(
-    (cb) => (chatSource ? chatSource.subscribe(cb) : () => {}),
-    () => (chatSource ? chatSource.getSnapshot() : null),
-  )
-
   const statusSource = uiSession && uiSession.pendingInteractions
   const statuses = react.useSyncExternalStore(
     (cb) => (statusSource ? statusSource.subscribe(cb) : () => {}),
@@ -1331,8 +1312,8 @@ function useConversationSnapshot(
   const live = trajectorySnap || sessionSnap
   return react.useMemo(
     () =>
-      mergeConversationSnapshot(carrier, live, sessionSnap, chatSnap, status),
-    [carrier, live, sessionSnap, chatSnap, status],
+      mergeConversationSnapshot(carrier, live, sessionSnap, status),
+    [carrier, live, sessionSnap, status],
   )
 }
 

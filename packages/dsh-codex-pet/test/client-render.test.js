@@ -393,11 +393,11 @@ test('mergeConversationSnapshot folds the current host bindings into one snapsho
 
   for (const kind of ['approval', 'question', 'plan-review']) {
     const interaction = { kind, key: 'request-1', sessionId: 'session-7' };
-    const waiting = mergeConversationSnapshot(binding, trajectory, session, undefined, interaction);
+    const waiting = mergeConversationSnapshot(binding, trajectory, session, interaction);
     assert.deepEqual(waiting.pending, [interaction]);
     assert.equal(deriveActivity(waiting), 'waiting', 'an actual user interaction takes precedence');
   }
-  const cleared = mergeConversationSnapshot(binding, trajectory, session, undefined, undefined);
+  const cleared = mergeConversationSnapshot(binding, trajectory, session, undefined);
   assert.equal(deriveActivity(cleared), 'running', 'answering the interaction resumes activity');
 
   // Legacy host: the flat snapshot keeps its own nodes/turnEnds instead of a rebuild.
@@ -408,19 +408,16 @@ test('mergeConversationSnapshot folds the current host bindings into one snapsho
   assert.equal(legacy.turnEnds, legacyTurnEnds);
   assert.equal(legacy.running, false);
 
-  // The 0.2 live tail rides the `chat` hook; the trajectory snapshot can stay
-  // empty (its own partial only fills in once its target accumulates chunks).
-  const emptyTrajectory = { partial: null, runningCalls: [], requests: [], eventNodes: [] };
-  const chat = {
+  const streaming = {
     partial: { turn: 4, step: 1, blocks: [{ kind: 'text', text: '正在写代码' }] },
     runningCalls: [],
     turnEnds: new Map([[3, 21]]),
     nodes: [{ kind: 'assistant-step' }],
   };
-  const live = mergeConversationSnapshot(binding, emptyTrajectory, session, { legacy: chat });
-  assert.equal(live.partial.blocks[0].text, '正在写代码', 'the chat hook supplies the live text');
+  const live = mergeConversationSnapshot(binding, streaming, session);
+  assert.equal(live.partial.blocks[0].text, '正在写代码', 'the trajectory hook supplies the live text');
   assert.equal(deriveActivity(live), 'review', 'a streaming step with no tool call is the review pose');
-  assert.equal(live.turnEnds.get(3), 21, 'chat turn ends stand in when trajectory has none');
+  assert.equal(live.turnEnds.get(3), 21, 'trajectory supplies turn ends');
   assert.deepEqual(live.runningCalls, []);
 });
 
@@ -724,7 +721,7 @@ test('current host interaction source follows the selected binding, not another 
   let selected = 'source';
   const binding = observable('binding', () => ({ key: selected, hooks: {
     session: observable('session', () => ({ sessionId: selected, running: true, pendingSubmissions: [{ id: 'echo' }] })),
-    chat: observable('chat', () => ({ legacy: { runningCalls: [{ name: 'bash' }] } })),
+    trajectory: observable('trajectory', () => ({ runningCalls: [{ name: 'bash' }] })),
   } }));
   const uiSession = { adapter: { current: binding }, pendingInteractions: observable('status', () => statuses) };
   const uiSource = observable('service', () => uiSession);

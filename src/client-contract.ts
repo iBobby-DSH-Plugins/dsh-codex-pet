@@ -91,7 +91,6 @@ export interface Snapshot {
   turnEnds?: Map<number, unknown> | null
   requests?: Request[] | null
   views?: { get(key: string): { requests?: Request[] } } | null
-  legacy?: Snapshot
 }
 export interface Binding {
   key?: string
@@ -99,7 +98,6 @@ export interface Binding {
   hooks?: {
     session?: Source<Snapshot>
     trajectory?: Source<Snapshot>
-    chat?: Source<Snapshot>
   }
 }
 export interface UiSession {

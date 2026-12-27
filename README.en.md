@@ -6,7 +6,7 @@ Bring Codex pets into chat to show task progress through animation and speech bu
 
 ![Nastya beside the composer](https://raw.githubusercontent.com/iBobby-DSH-Plugins/dsh-codex-pet/main/docs/images/nastya.webp)
 
-DSH 0.3.0-rc.4 verified by source review, automated checks and isolated Web loading. Desktop testing on this version is pending.
+DSH 0.4.0-rc.1 verified by source review, automated checks and isolated Web loading. Desktop testing on this version is pending.
 
 ## Install and use
 

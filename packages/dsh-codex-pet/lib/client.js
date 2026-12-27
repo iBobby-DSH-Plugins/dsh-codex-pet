@@ -894,15 +894,11 @@ window.__ModuleLoader__.load({
 		* (authoritative for partial/runningCalls/requests/eventNodes), on 0.1.x
 		* the retired flat snapshot.
 		*/
-		function mergeConversationSnapshot(binding, live, session, chat, pendingInteraction) {
-			chat = chat?.legacy ?? chat;
-			if (!binding && !live && !session && !chat) return null;
+		function mergeConversationSnapshot(binding, live, session, pendingInteraction) {
+			if (!binding && !live && !session) return null;
 			const projection = legacyProjectionOf(live);
-			const chatPartial = chat && chat.partial || null;
-			const chatCalls = chat && Array.isArray(chat.runningCalls) ? chat.runningCalls : null;
 			const liveCalls = live && Array.isArray(live.runningCalls) ? live.runningCalls : null;
 			const liveTurns = live && live.turnEnds;
-			const chatTurns = chat && chat.turnEnds;
 			const bindingId = binding ? binding.key !== void 0 ? binding.key : binding.props && binding.props.sessionId : void 0;
 			const pendingSource = pendingInteraction === void 0 ? [] : [pendingInteraction];
 			const openState = session && session.openState !== void 0 ? session.openState : live ? live.openState : void 0;
@@ -911,12 +907,12 @@ window.__ModuleLoader__.load({
 				running: !!(session ? session.running : live && live.running),
 				pending: pendingSource,
 				openState: openState === void 0 ? null : openState,
-				partial: chatPartial || live && live.partial || null,
-				runningCalls: chatCalls && chatCalls.length > 0 ? chatCalls : liveCalls || [],
+				partial: live && live.partial || null,
+				runningCalls: liveCalls || [],
 				requests: live && Array.isArray(live.requests) ? live.requests : null,
 				views: live && live.views || null,
 				nodes: live && Array.isArray(live.nodes) ? live.nodes : projection.nodes,
-				turnEnds: (liveTurns && liveTurns.size ? liveTurns : null) || (chatTurns && chatTurns.size ? chatTurns : null) || projection.turnEnds
+				turnEnds: (liveTurns && liveTurns.size ? liveTurns : null) || projection.turnEnds
 			};
 		}
 		function useConversationSnapshot(sessions, uiSessionSource) {
@@ -929,19 +925,16 @@ window.__ModuleLoader__.load({
 			const hooks = carrier && carrier.hooks;
 			const sessionSource = hooks && hooks.session;
 			const trajectorySource = hooks && hooks.trajectory;
-			const chatSource = hooks && hooks.chat;
 			const sessionSnap = react.useSyncExternalStore((cb) => sessionSource ? sessionSource.subscribe(cb) : () => {}, () => sessionSource ? sessionSource.getSnapshot() : null);
 			const trajectorySnap = react.useSyncExternalStore((cb) => trajectorySource ? trajectorySource.subscribe(cb) : () => {}, () => trajectorySource ? trajectorySource.getSnapshot() : null);
-			const chatSnap = react.useSyncExternalStore((cb) => chatSource ? chatSource.subscribe(cb) : () => {}, () => chatSource ? chatSource.getSnapshot() : null);
 			const statusSource = uiSession && uiSession.pendingInteractions;
 			const statuses = react.useSyncExternalStore((cb) => statusSource ? statusSource.subscribe(cb) : () => {}, () => statusSource ? statusSource.getSnapshot() : void 0);
 			const status = carrier?.key === void 0 ? void 0 : statuses?.get(carrier.key);
 			const live = trajectorySnap || sessionSnap;
-			return react.useMemo(() => mergeConversationSnapshot(carrier, live, sessionSnap, chatSnap, status), [
+			return react.useMemo(() => mergeConversationSnapshot(carrier, live, sessionSnap, status), [
 				carrier,
 				live,
 				sessionSnap,
-				chatSnap,
 				status
 			]);
 		}

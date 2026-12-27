@@ -71,7 +71,7 @@ const ctx = {
     adapter: { current: {
       getSnapshot: () => ({ key: 'session-1', hooks: {
         session: { getSnapshot: () => sessionSnap, subscribe: () => () => {} },
-        chat: { getSnapshot: () => ({ legacy: sessionSnap }), subscribe: () => () => {} },
+        trajectory: { getSnapshot: () => sessionSnap, subscribe: () => () => {} },
       } }),
       subscribe: () => () => {},
     } },
@@ -108,7 +108,7 @@ sessionSnap.running = true;
 sessionSnap.runningCalls = [{ name: 'read' }];
 render(); effectStore[1](); effectStore[2]();
 const bubble = createdEls.find(element => element.className === 'codex-to-dsh-pet-bubble');
-assert.ok(bubble.textContent.includes('read'), 'current chat tool reaches the bubble');
+assert.ok(bubble.textContent.includes('read'), 'current trajectory tool reaches the bubble');
 assert.equal(bubble.style.display, 'block');
 interactions.set('another-session', { key: 'question', kind: 'question' });
 render(); effectStore[1](); effectStore[2]();
