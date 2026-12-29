@@ -990,7 +990,7 @@ window.__ModuleLoader__.load({
 			rightClickHideRef.current = rightClickHideNow;
 			const bubbleText = showBubble ? bubbleContent(snap, activity, 140, displayPrefs) : "";
 			bubbleTextRef.current = bubbleText;
-			react.useEffect(() => {
+			react.useLayoutEffect(() => {
 				const sid = snap ? snap.sessionId ?? null : null;
 				if (activeSessionRef.current !== null && activeSessionRef.current !== sid) {
 					prevWorking.current = false;
@@ -1002,7 +1002,10 @@ window.__ModuleLoader__.load({
 					clearTimeout(summaryRevealTimerRef.current);
 					clearTimeout(journalRevealTimerRef.current);
 					if (summaryBubbleRef.current) summaryBubbleRef.current.classList.remove("visible");
-					if (journalRef.current) journalRef.current.classList.remove("visible");
+					if (journalRef.current) {
+						journalRef.current.classList.remove("visible");
+						journalRef.current.textContent = "";
+					}
 					journalCacheRef.current = {
 						sessionId: null,
 						at: 0,
@@ -1247,23 +1250,25 @@ window.__ModuleLoader__.load({
 					}
 					const now = Date.now();
 					const cache = journalCacheRef.current;
-					if (cache.sessionId !== sessionId || now - cache.at > 1e4 || !cache.items) fetch("/api/codex-pet/journal?session=" + encodeURIComponent(sessionId) + "&limit=30").then((r) => {
-						if (!r.ok) throw new Error("HTTP " + r.status);
-						return r.json();
-					}).then((d) => {
-						if (!d || !Array.isArray(d.records)) throw new Error("响应格式无效");
-						if (activeSessionRef.current !== sessionId) return;
-						journalCacheRef.current = {
-							sessionId,
-							at: Date.now(),
-							items: d.records
-						};
-						renderJournal(journalCacheRef.current.items);
-					}).catch((error) => {
-						if (activeSessionRef.current !== sessionId) return;
-						renderJournal(null, error && error.message || "网络错误");
-					});
-					else renderJournal(journalCacheRef.current.items);
+					if (cache.sessionId !== sessionId || now - cache.at > 1e4 || !cache.items) {
+						journal.textContent = "正在加载总结记录…";
+						fetch("/api/codex-pet/journal?session=" + encodeURIComponent(sessionId) + "&limit=30").then((r) => {
+							if (!r.ok) throw new Error("HTTP " + r.status);
+							return r.json();
+						}).then((d) => {
+							if (!d || !Array.isArray(d.records)) throw new Error("响应格式无效");
+							if (activeSessionRef.current !== sessionId || journalCacheRef.current !== cache || journalRef.current !== journal) return;
+							journalCacheRef.current = {
+								sessionId,
+								at: Date.now(),
+								items: d.records
+							};
+							renderJournal(journalCacheRef.current.items);
+						}).catch((error) => {
+							if (activeSessionRef.current !== sessionId || journalCacheRef.current !== cache || journalRef.current !== journal) return;
+							renderJournal(null, error && error.message || "网络错误");
+						});
+					} else renderJournal(journalCacheRef.current.items);
 					revealWhenPositioned(journal, 300, journalRevealTimerRef, () => {
 						journal.classList.add("visible");
 					});

@@ -682,6 +682,27 @@ test('journal hover follows summary enablement, including its empty placeholder'
   assert.match(source, /if \(summaryStateRef\.current\?\.enabled !== true\) \{\s*clearTimeout\(journalHideTimerRef\.current\);\s*clearTimeout\(journalRevealTimerRef\.current\);\s*journalRef\.current\?\.classList\.remove\("visible"\)/);
 });
 
+test('journal switches to a placeholder while the new session is loading', async () => {
+  const body = source.split('function openJournal() {')[1].split('function closeJournal()')[0];
+  const journal = { textContent: 'previous private summary', classList: { add() {} } };
+  const session = { current: 'new' };
+  const cache = { current: { sessionId: 'previous', at: Date.now(), items: [] } };
+  let reply;
+  const env = {
+    summaryStateRef: { current: { enabled: true } }, journalHideTimerRef: {}, journalRevealTimerRef: {},
+    activeSessionRef: session, journalCacheRef: cache, journal, journalRef: { current: journal },
+    revealWhenPositioned: (_el, _size, _timer, reveal) => reveal(), requestAnimationFrame: () => {},
+    fetch: () => new Promise(resolve => { reply = resolve; }),
+    renderJournal: items => { journal.textContent = items[0].summary; },
+  };
+  new Function(...Object.keys(env), 'return function openJournal() {' + body)(...Object.values(env))();
+  assert.match(journal.textContent, /加载/);
+  session.current = 'other';
+  reply({ ok: true, json: async () => ({ records: [{ summary: 'late result' }] }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(journal.textContent, /加载/);
+});
+
 test('pet position clamps to viewport, including a partly offscreen host and oversize sprites', () => {
   const { clampPetPosition } = mod.__internals;
   const savedWidth = fakeWindow.innerWidth, savedHeight = fakeWindow.innerHeight;

@@ -20,7 +20,7 @@ git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git
 
 在「插件 → 我的 → Codex 桌宠 → 设置」选择或导入宠物，拖动它调整位置。窗口宽度低于 768 像素时自动隐藏。
 
-默认读取 `~/.codex/pets`，可在设置中关闭。**定期总结默认关闭**，开启后会向所选模型发送部分会话内容并产生用量。
+默认读取 `~/.codex/pets`，可在设置中关闭。**定期总结默认关闭**，开启后会向所选模型发送部分会话内容并产生用量。切换会话时，桌宠会先清空上一会话的日记，再加载当前记录。
 
 [设置与行为](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/runtime.md) · [单宠导出](https://github.com/iBobby-DSH-Plugins/dsh-codex-pet/blob/main/docs/exporter.md)
 
