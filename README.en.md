@@ -18,7 +18,7 @@ git clone https://github.com/iBobby-DSH-Plugins/dsh-codex-pet.git
 
 `dsh-codex-pet/packages/dsh-codex-pet`
 
-Choose or import a pet in Settings → Pets. Drag it to reposition it. Pets hide when the window is narrower than 768 CSS pixels.
+Choose or import a pet in Plugins → My plugins → Codex Pets → Settings. Drag it to reposition it. Pets hide when the window is narrower than 768 CSS pixels.
 
 Local pets load from `~/.codex/pets` by default. You can disable this in settings. **Periodic summaries are off by default.** Enabling them sends excerpts to the selected model and consumes tokens.
 

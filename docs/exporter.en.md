@@ -1,6 +1,6 @@
 # Per-pet exporter
 
-Run commands from the repository root. This optional per-pet exporter and its documented install/select/rollback procedures support the CLI `web` profile. For Desktop, follow the [runtime installation guide](../README.en.md#install) to install `packages/dsh-codex-pet`, then import the spritesheet in Settings → 桌宠. The runtime does not require `node build.js`.
+Run commands from the repository root. This optional per-pet exporter and its documented install/select/rollback procedures support the CLI `web` profile. For Desktop, follow the [runtime installation guide](../README.en.md#install) to install `packages/dsh-codex-pet`, then import the spritesheet in Plugins → My plugins → Codex Pets → Settings. The runtime does not require `node build.js`.
 
 The exporter retains its existing automated validation scope. The isolated Web checks covered the nested runtime; they did not export and install a per-pet plugin.
 
@@ -142,7 +142,7 @@ dsh web
 .\select-pet.ps1 -List    # just show the current state, no changes
 ```
 
-It scans `node_modules` (including `@scope/` subdirectories) for pet plugins: legacy per-pet plugins can be toggled, while scoped runtime plugins (e.g. `@signalight/dsh-codex-pet`) are listed for information only and are **never modified** (manage their pets via Settings → 桌宠). Saving rewrites only the legacy per-pet `- insert:` rows and preserves every other patch entry (auto-backup). Hard-refresh the browser afterwards to apply.
+It scans `node_modules` (including `@scope/` subdirectories) for pet plugins: legacy per-pet plugins can be toggled, while scoped runtime plugins (e.g. `@signalight/dsh-codex-pet`) are listed for information only and are **never modified** (manage their pets via Plugins → My plugins → Codex Pets → Settings). Saving rewrites only the legacy per-pet `- insert:` rows and preserves every other patch entry (auto-backup). Hard-refresh the browser afterwards to apply.
 
 ## Atlas format
 

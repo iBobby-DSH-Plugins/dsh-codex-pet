@@ -144,7 +144,7 @@ src/                  # TS edit sources; lib/ contains generated runtime JS/maps
   (`ctx.webServer.register`), serving the pet list, state and atlas assets.
 - **Browser half** fetches `/api/codex-pet/state`, renders the selected pet,
   mirrors drags back via `POST /api/codex-pet/set-config`, and seats a
-  `settings.section` entry («桌宠») that edits the pet through the same API.
+  `plugins.bundle.config` entry under **Plugins → My plugins → Codex Pets → Settings** that edits the pet through the same API.
   It also carries the two recovery buttons (position / everything) under
   «还原 Reset», and re-seats the pet in place whenever the host bumps
   `display.layoutRev` — a dragged `left`/`top` outranks the pin, so clearing it

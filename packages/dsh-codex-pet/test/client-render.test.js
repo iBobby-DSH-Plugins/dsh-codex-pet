@@ -45,17 +45,28 @@ test('the body portal leaves native window drag regions intact', (t) => {
     },
   };
   const client = load((name) => ({ react: clientReact, 'react-dom': portal })[name]);
-  let renderOverlay;
+  let renderOverlay, renderSettings;
   client.apply({
     sessions: {},
     get() {},
     effect(register) { t.after(register()); },
     slots: {
-      inject(name, register) { if (name === 'shell.overlay') register(); },
-      register(_slot, render) { renderOverlay = render; },
+      inject(name, register) {
+        assert.ok(['shell.overlay', 'plugins.bundle.config'].includes(name));
+        register();
+      },
+      register(slot, render) {
+        if (slot.name === 'shell.overlay') renderOverlay = render;
+        else {
+          assert.equal(slot.name, 'plugins.bundle.config');
+          assert.equal(slot.key, req('../package.json').name);
+          renderSettings = render;
+        }
+      },
     },
   });
 
+  assert.equal(renderSettings({view: 'page'}).type, client.__internals.SettingsSection);
   const html = renderToString(renderOverlay({}));
   assert.match(html, /class="codex-pet-host"/);
   assert.match(html, /-webkit-app-region:initial/);
@@ -610,6 +621,8 @@ test('PetGallery lists every pet with its version badge and the Codex switch', (
   assert.match(html, />v1</);
   assert.match(html, />v2</);
   assert.match(html, /✓ Codex 二号/);
+  assert.equal(html.match(/aria-pressed="true"/g)?.length, 1);
+  assert.match(html, /var\(--dsw-alias-brand-primary\)/);
 });
 
 test('PetGallery explains a switched-off source instead of listing nothing', () => {

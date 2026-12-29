@@ -3,7 +3,7 @@
 # are active (i.e. which `- insert:` entries exist in cordis.patch.yml).
 #
 # Scoped runtime plugins (e.g. @signalight/dsh-codex-pet) are listed for
-# information only: they manage their own pets through the Settings → 桌宠 UI
+# information only: they manage their own pets through the Plugins → My plugins → Codex Pets → Settings UI
 # and are NEVER rewritten by this script. Only the legacy per-pet rows
 # (top-level, client-only plugins produced by build.js) are toggled here, and
 # every other patch entry is preserved untouched.

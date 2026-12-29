@@ -1660,6 +1660,7 @@ window.__ModuleLoader__.load({
 		function field(label, control) {
 			return react.createElement(react.isValidElement(control) && control.type === _deepseek_ai_dsh_client_ui_primitives.Menu ? "div" : "label", { style: {
 				display: "grid",
+				gridTemplateColumns: "minmax(0, 1fr)",
 				gap: "6px",
 				fontSize: "13px",
 				minWidth: 0
@@ -1740,8 +1741,9 @@ window.__ModuleLoader__.load({
 				},
 				disabled: busy,
 				style: {
-					padding: "8px 12px",
-					cursor: busy ? "default" : "pointer"
+					whiteSpace: "normal",
+					height: "auto",
+					minHeight: 34
 				}
 			}, busy ? "导入中…" : "选择文件并导入（webp / png / gif）"), react.createElement("input", {
 				ref: inputRef,
@@ -1750,7 +1752,7 @@ window.__ModuleLoader__.load({
 				style: { display: "none" },
 				onChange: onFile
 			}), error ? react.createElement("div", { style: {
-				color: "#e5484d",
+				color: "var(--dsw-alias-state-error-primary)",
 				fontSize: "12px"
 			} }, error) : null);
 		}
@@ -1770,8 +1772,9 @@ window.__ModuleLoader__.load({
 				onClick: () => run(path, confirmText),
 				disabled: busy !== "",
 				style: {
-					padding: "8px 12px",
-					cursor: busy !== "" ? "default" : "pointer"
+					whiteSpace: "normal",
+					height: "auto",
+					minHeight: 34
 				}
 			}, busy === path ? busyText : idle);
 			return react.createElement("div", { style: {
@@ -1784,7 +1787,7 @@ window.__ModuleLoader__.load({
 				fontWeight: 600,
 				fontSize: "13px",
 				marginTop: "4px",
-				borderTop: "1px solid rgba(128,128,128,0.25)",
+				borderTop: "0.5px solid var(--dsw-alias-border-l3)",
 				paddingTop: "12px"
 			} }, text);
 		}
@@ -1844,7 +1847,7 @@ window.__ModuleLoader__.load({
 					height,
 					flex: "0 0 auto",
 					borderRadius: "6px",
-					background: "rgba(128,128,128,0.14)",
+					background: "var(--dsw-alias-interactive-bg-hover)",
 					backgroundImage: url,
 					backgroundSize: columns * 100 + "% " + rows * 100 + "%",
 					backgroundPosition: "0% 0%",
@@ -1869,8 +1872,8 @@ window.__ModuleLoader__.load({
 			} }, checkboxField("读取本机 Codex 桌宠（默认开启）", codexEnabled, (e) => post("/api/codex-pet/set-config", { codexPets: { enabled: e } })), react.createElement("div", { style: {
 				fontSize: "12px",
 				marginTop: "-4px",
-				wordBreak: "break-all",
-				color: codexEnabled ? "#9aa0a6" : "#e5a13b"
+				overflowWrap: "anywhere",
+				color: codexEnabled ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-state-warn-primary)"
 			} }, hint), groups.map((group) => react.createElement("div", {
 				key: group.source,
 				style: {
@@ -1879,10 +1882,10 @@ window.__ModuleLoader__.load({
 				}
 			}, react.createElement("div", { style: {
 				fontSize: "12px",
-				color: "#9aa0a6"
+				color: "var(--dsw-alias-label-secondary)"
 			} }, group.title + "（" + group.items.length + "）"), react.createElement("div", { style: {
 				display: "grid",
-				gridTemplateColumns: "repeat(auto-fill,minmax(92px,1fr))",
+				gridTemplateColumns: "repeat(auto-fill,minmax(min(92px,100%),1fr))",
 				gap: "8px"
 			} }, group.items.map((pet) => {
 				const selected = pet.id === petId;
@@ -1890,20 +1893,22 @@ window.__ModuleLoader__.load({
 				return react.createElement("button", {
 					key: pet.id,
 					type: "button",
+					"aria-pressed": selected,
 					title: (pet.description || pet.displayName || pet.id) + "（" + version + " 图集）",
 					onClick: () => {
 						if (!selected) post("/api/codex-pet/set-pet", { petId: pet.id });
 					},
 					style: {
 						display: "flex",
+						minWidth: 0,
 						flexDirection: "column",
 						alignItems: "center",
 						gap: "4px",
 						padding: "6px 4px",
 						borderRadius: "8px",
 						cursor: selected ? "default" : "pointer",
-						border: selected ? "1px solid #4c8dff" : "1px solid rgba(128,128,128,0.28)",
-						background: selected ? "rgba(76,141,255,0.14)" : "rgba(128,128,128,0.08)",
+						border: selected ? "1px solid var(--dsw-alias-brand-primary)" : "1px solid var(--dsw-alias-border-l3)",
+						background: selected ? "color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent)" : "var(--dsw-alias-bg-layer-1)",
 						color: "inherit",
 						font: "inherit",
 						textAlign: "center"
@@ -1911,7 +1916,7 @@ window.__ModuleLoader__.load({
 				}, react.createElement(AtlasThumb, { pet }), react.createElement("span", { style: {
 					fontSize: "12px",
 					lineHeight: 1.25,
-					maxWidth: "88px",
+					maxWidth: "100%",
 					overflow: "hidden",
 					textOverflow: "ellipsis",
 					whiteSpace: "nowrap"
@@ -1920,8 +1925,8 @@ window.__ModuleLoader__.load({
 					lineHeight: 1.2,
 					padding: "0 5px",
 					borderRadius: "999px",
-					color: version === "v2" ? "#8ab4ff" : "#9aa0a6",
-					border: "1px solid " + (version === "v2" ? "rgba(138,180,255,0.5)" : "rgba(128,128,128,0.4)")
+					color: version === "v2" ? "var(--dsw-alias-brand-primary)" : "var(--dsw-alias-label-secondary)",
+					border: "1px solid " + (version === "v2" ? "var(--dsw-alias-brand-primary)" : "var(--dsw-alias-border-l3)")
 				} }, version));
 			})))));
 		}
@@ -1967,7 +1972,7 @@ window.__ModuleLoader__.load({
 				display: "grid",
 				gap: "10px"
 			} }, checkboxField("启用定期总结 Enabled", routeConfigured && s.enabled === true, (e) => post({ enabled: e }), !routeConfigured), !routeConfigured ? react.createElement("div", { style: {
-				color: "#e5a13b",
+				color: "var(--dsw-alias-state-warn-primary)",
 				fontSize: "12px",
 				marginTop: "-6px"
 			} }, "请先选择 Provider 和 Model / Select provider and model first.") : null, field("每 N 次模型请求总结一次 Interval (requests)", react.createElement(NumberField, {
@@ -2008,10 +2013,10 @@ window.__ModuleLoader__.load({
 				max: 120,
 				onCommit: (n) => post({ bubbleSeconds: n })
 			})), react.createElement("div", { style: {
-				color: "#9aa0a6",
+				color: "var(--dsw-alias-label-secondary)",
 				fontSize: "12px"
 			} }, "请先选择 Provider 和 Model，再自行开启。开启后会将有长度限制的用户、助手、工具和错误摘录发送给所选 LLM 生成总结，并产生该 Provider 的用量/费用；建议选择低成本模型。"), error ? react.createElement("div", { style: {
-				color: "#e5a13b",
+				color: "var(--dsw-alias-state-warn-primary)",
 				fontSize: "12px"
 			} }, error) : null);
 		}
@@ -2025,7 +2030,7 @@ window.__ModuleLoader__.load({
 			}, []);
 			if (!state || !state.display) return react.createElement("div", { style: {
 				padding: "16px",
-				color: "#888"
+				color: "var(--dsw-alias-label-secondary)"
 			} }, "加载中…");
 			const v = state.display;
 			const pets = state.pets || [];
@@ -2039,22 +2044,18 @@ window.__ModuleLoader__.load({
 			};
 			return react.createElement("div", { style: {
 				display: "grid",
-				gap: "14px",
-				maxWidth: "720px",
+				gap: "16px",
+				fontSize: "13px",
+				lineHeight: 1.5,
 				gridTemplateColumns: "minmax(0, 1fr)",
 				color: "var(--dsw-alias-label-primary)"
-			} }, react.createElement("h2", { style: {
-				margin: "0 0 10px",
-				fontSize: 16,
-				lineHeight: "24px",
-				fontWeight: 500
-			} }, "桌宠"), field("宠物 Pet", react.createElement(PetGallery, {
+			} }, react.createElement(PetGallery, {
 				pets,
 				petId: state.petId ?? "",
 				codexPets: state.codexPets,
 				codexPetsDir: state.codexPetsDir,
 				post
-			})), react.createElement(ChoiceField, {
+			}), react.createElement(ChoiceField, {
 				label: "位置 Pin",
 				value: v.pin ?? "bottom-right",
 				items: PINS.map((id) => ({
@@ -2068,7 +2069,7 @@ window.__ModuleLoader__.load({
 				max: 512,
 				onCommit: (n) => post("/api/codex-pet/set-config", { size: n })
 			})), checkboxField("显示 Visible", !!v.visible, (e) => post("/api/codex-pet/set-visible", { visible: e })), checkboxField("显示模型工作 Model work", v.showModelWork !== false, (e) => post("/api/codex-pet/set-config", { showModelWork: e })), checkboxField("右键隐藏 10 秒", v.rightClickHide === true, (e) => post("/api/codex-pet/set-config", { rightClickHide: e })), checkboxField("鼠标视觉追踪 Eye tracking（仅 v2 图集）", v.mouseTracking !== false, (e) => post("/api/codex-pet/set-config", { mouseTracking: e })), react.createElement("div", { style: {
-				color: selectedPetIsV2 ? "#9aa0a6" : "#e5a13b",
+				color: selectedPetIsV2 ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-state-warn-primary)",
 				fontSize: "12px",
 				marginTop: "-6px"
 			} }, selectedPetIsV2 ? "仅 v2 图集支持鼠标追踪：开启后，宠物视线会跟随鼠标。" : "仅 v2 图集支持鼠标追踪，当前所选宠物不是 v2 图集，此设置不会生效。"), react.createElement(ChoiceField, {
@@ -2112,11 +2113,9 @@ window.__ModuleLoader__.load({
 				sessions,
 				uiSessionSource
 			})));
-			ctx.slots.inject("settings.section", () => ctx.slots.register({
-				name: "settings.section",
-				id: "codex-pet",
-				order: 1080,
-				label: "桌宠"
+			ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({
+				name: "plugins.bundle.config",
+				key: "@signalight/dsh-codex-pet"
 			}, () => react.createElement(SettingsSection)));
 		}
 		exports.__internals = {
