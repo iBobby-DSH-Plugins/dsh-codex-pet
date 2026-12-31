@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join,resolve,sep} from 'node:path'
 import {execFileSync} from 'node:child_process'
 const powershell=process.argv[2] ?? 'pwsh'
 const scratch=mkdtempSync(join(tmpdir(),'pet-installers-'))
@@ -11,7 +11,7 @@ try {
  mkdirSync(join(candidate,'lib'))
  for(const file of ['index.js','index.js.map','client.template.js','client.template.js.map'])cpSync(resolve('lib',file),join(candidate,'lib',file))
  for(const entry of ['package.json','build.js','packages/dsh-codex-pet','install-runtime.ps1','install-to-dsh.ps1','cordis-patch.ps1','dsh-home.ps1']) {
-  cpSync(resolve(entry),join(candidate,entry),{recursive:true,filter:path=>!path.split('/').includes('node_modules')})
+  cpSync(resolve(entry),join(candidate,entry),{recursive:true,filter:path=>!path.split(sep).includes('node_modules')})
  }
  const atlas=Buffer.alloc(24);atlas.set([0x89,0x50,0x4e,0x47]);atlas.writeUInt32BE(1536,16);atlas.writeUInt32BE(2288,20)
  writeFileSync(join(candidate,'fixture-pet.png'),atlas)
